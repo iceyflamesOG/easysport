@@ -15,7 +15,7 @@
   /* manipulation: no double-tap zoom on the steppers and water buttons */
   * { box-sizing: border-box; touch-action: manipulation; }
   body { margin:0; font-family:-apple-system, system-ui, sans-serif; background:var(--bg); color:var(--text);
-         padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+         padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 88px); }
   h1 { margin:0 0 16px; font-size:28px; }
   h2 { margin:0 0 12px; font-size:18px; }
   section { background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px; }
@@ -37,12 +37,21 @@
   .grid { display:grid; gap:8px; margin:8px 0; }
   .grid .row button { width:48px; height:44px; padding:0; font-size:24px; flex:none; }
   .grid input { text-align:center; }
+  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card); border-top:1px solid #374151;
+          padding-bottom:env(safe-area-inset-bottom); }
+  .tabs button { flex:1; min-height:60px; background:transparent; color:var(--muted); border-radius:0; }
+  .tabs [aria-current] { color:var(--accent); }
+  li button.start { background:var(--accent); color:#0b1220; font-size:16px; padding:8px 14px; }
+  .dots { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  li button.dot { width:28px; height:28px; padding:0; border-radius:50%; border:2px solid var(--green); }
+  li button.dot.on { background:var(--green); }
+  li.done b, li.done .muted { color:var(--green); }
 </style>
 </head>
 <body>
 <h1>EasySport</h1>
 
-<section>
+<section data-tab="today">
   <h2>Water today</h2>
   <div class="water">
     <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
@@ -61,7 +70,7 @@
   </div>
 </section>
 
-<section>
+<section data-tab="today">
   <h2>Log exercise</h2>
   <form id="exForm">
     <input id="exName" placeholder="Exercise (e.g. Squat)" list="exNames" required autocomplete="off">
@@ -85,12 +94,18 @@
   <ul id="todayList"></ul>
 </section>
 
-<section>
+<section data-tab="workout">
+  <h2>Templates</h2>
+  <button id="saveTpl" type="button" style="width:100%">Save today as template</button>
+  <ul id="tplList"></ul>
+</section>
+
+<section data-tab="history">
   <h2>History</h2>
   <div id="history"><p class="muted">Nothing logged yet.</p></div>
 </section>
 
-<section>
+<section data-tab="history">
   <h2>Backup</h2>
   <div class="row">
     <button id="exportBtn" type="button" class="ghost">Export backup</button>
@@ -98,9 +113,16 @@
   </div>
 </section>
 
+<nav class="tabs">
+  <button type="button" data-show="today">Today</button>
+  <button type="button" data-show="workout">Workout</button>
+  <button type="button" data-show="history">History</button>
+</nav>
+
 <script>
 const KEY = 'easysport-v1';
 const data = JSON.parse(localStorage.getItem(KEY) || '{"goal":8,"days":{}}');
+data.templates ??= []; // added in batch 2; older saves don't have it
 const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 // local date, not UTC, so "today" flips at the user's midnight
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -108,6 +130,28 @@ const day = (d = today()) => (data.days[d] ??= { water: 0, ex: [] });
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = e => `${e.sets}×${e.reps}${e.kg ? ` @ ${e.kg} kg` : ''}`;
+const plain = ({ name, sets, reps, kg }) => ({ name, sets, reps, kg });
+const ago = d => {
+  if (!d) return 'never done';
+  const n = Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
+  return 'last done ' + (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
+};
+// a record beats every earlier kg for that name (oldest day first, then order within the day)
+const records = () => {
+  const best = {}, prs = new Set();
+  for (const d of Object.keys(data.days).sort()) for (const e of data.days[d].ex) {
+    const k = e.name.toLowerCase();
+    if (e.kg > 0 && e.kg > (best[k] ?? 0)) { best[k] = e.kg; prs.add(e); }
+  }
+  return prs;
+};
+
+function show(tab) {
+  document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
+  document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  sessionStorage.setItem('easysport-tab', tab);
+  scrollTo(0, 0);
+}
 
 function render() {
   const t = day();
@@ -117,9 +161,22 @@ function render() {
   $('ringText').textContent = `${t.water}/${data.goal}`;
   $('goal').value = data.goal;
 
-  $('todayList').innerHTML = t.ex.map((e, i) =>
-    `<li><span><b>${esc(e.name)}</b> <span class="muted">${fmt(e)}</span></span>
-     <button data-i="${i}" aria-label="Delete">×</button></li>`).join('');
+  const prs = records(), cup = e => prs.has(e) ? ' 🏆' : '';
+  $('todayList').innerHTML = t.ex.map((e, i) => {
+    // shortcut: at most 30 dots so a huge set count can't flood the page; raise if anyone logs more
+    const n = Math.min(e.sets, 30), done = e.done || 0;
+    const dots = Array.from({ length: n }, (_, k) =>
+      `<button type="button" class="dot${k < done ? ' on' : ''}" data-i="${i}" data-d="${k + 1}" aria-label="Set ${k + 1} of ${n}" aria-pressed="${k < done}"></button>`).join('');
+    return `<li${done >= n ? ' class="done"' : ''}><span><b>${esc(e.name)}</b> <span class="muted">${fmt(e)}${cup(e)}</span>
+     <span class="dots">${dots}</span></span>
+     <button data-i="${i}" aria-label="Delete">×</button></li>`;
+  }).join('');
+
+  $('tplList').innerHTML = data.templates.map((p, i) =>
+    `<li><span><b>${esc(p.name)}</b><br><span class="muted">${p.ex.length} exercise${p.ex.length === 1 ? '' : 's'} · ${ago(p.lastUsed)}</span></span>
+     <span><button type="button" class="start" data-start="${i}">Start</button>
+     <button type="button" data-del="${i}" aria-label="Delete template ${esc(p.name)}">×</button></span></li>`).join('')
+    || '<li class="muted">No templates yet.</li>';
 
   const names = new Set(Object.values(data.days).flatMap(d => d.ex.map(e => e.name)));
   $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
@@ -130,7 +187,8 @@ function render() {
     const x = data.days[d];
     return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}</b>
       <span class="muted">💧 ${x.water} glasses</span>
-      ${x.ex.map(e => `<div class="muted">${esc(e.name)} — ${fmt(e)}</div>`).join('')}</div>`;
+      ${x.ex.map(e => `<div class="muted">${esc(e.name)} — ${fmt(e)}${cup(e)}${
+        e.done ? (e.done >= e.sets ? ' ✓' : ` · ${e.done}/${e.sets} sets`) : ''}</div>`).join('')}</div>`;
   }).join('') : '<p class="muted">Nothing logged yet.</p>';
 }
 
@@ -173,10 +231,14 @@ $('exportBtn').onclick = async () => {
 };
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const isNum = n => typeof n === 'number' && Number.isFinite(n);
-// every field is checked: a bad name crashes render(), and sets/reps/kg go into innerHTML unescaped
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+// every field is checked: a bad name crashes render(), and sets/reps/kg/done go into innerHTML unescaped
+const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && isNum(e.reps) && isNum(e.kg) &&
+  (e.done === undefined || isNum(e.done));
 const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
-  Object.entries(x.days).every(([k, d]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(d) && isNum(d.water) && Array.isArray(d.ex) &&
-    d.ex.every(e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && isNum(e.reps) && isNum(e.kg)));
+  Object.entries(x.days).every(([k, d]) => isDate(k) && isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry)) &&
+  (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
+    (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry)));
 $('importFile').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = ''; // so the same file can be picked again
@@ -185,14 +247,40 @@ $('importFile').onchange = async e => {
   try { x = JSON.parse(await file.text()); } catch { x = null; }
   if (!validBackup(x)) return alert('That file is not an EasySport backup. Nothing was changed.');
   if (!confirm('This replaces all your current data. Continue?')) return;
-  data.goal = x.goal; data.days = x.days;
+  data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? [];
   save(); render();
 };
-$('todayList').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { day().ex.splice(i, 1); save(); render(); } };
+$('todayList').onclick = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  const t = day(), x = t.ex[b.dataset.i];
+  // a dot fills up to itself; tapping a filled dot drops the count to just before it
+  if (b.dataset.d) { const k = +b.dataset.d; x.done = k <= (x.done || 0) ? k - 1 : k; }
+  else t.ex.splice(b.dataset.i, 1);
+  save(); render();
+};
+$('saveTpl').onclick = () => {
+  const ex = day().ex;
+  if (!ex.length) return alert('Log some exercises today first, then save them as a template.');
+  const name = prompt('Template name')?.trim();
+  if (!name) return;
+  data.templates.push({ name, ex: ex.map(plain) });
+  save(); render();
+};
+$('tplList').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const p = data.templates[b.dataset.start ?? b.dataset.del];
+  if (b.dataset.start) { day().ex.push(...p.ex.map(plain)); p.lastUsed = today(); save(); render(); show('today'); }
+  else if (confirm(`Delete template "${p.name}"?`)) { data.templates.splice(b.dataset.del, 1); save(); render(); }
+};
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
 // refresh when the app comes back from the background (e.g. next morning)
 document.addEventListener('visibilitychange', () => document.hidden || render());
 
 render();
+const lastTab = sessionStorage.getItem('easysport-tab');
+show(['today', 'workout', 'history'].includes(lastTab) ? lastTab : 'today');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
