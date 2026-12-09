@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EasySport</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EasySport">
+<meta name="theme-color" content="#111827">
+<style>
+  :root { color-scheme: dark; --bg:#111827; --card:#1f2937; --text:#f9fafb; --muted:#9ca3af; --accent:#38bdf8; --green:#34d399; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system, system-ui, sans-serif; background:var(--bg); color:var(--text);
+         padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+  h1 { margin:0 0 16px; font-size:28px; }
+  h2 { margin:0 0 12px; font-size:18px; }
+  section { background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input { width:100%; min-width:0; font-size:16px; padding:10px; border-radius:10px; border:1px solid #374151; background:#111827; color:var(--text); }
+  button { font-size:16px; padding:10px 14px; border:0; border-radius:10px; background:var(--accent); color:#0b1220; font-weight:600; }
+  button.ghost { background:#374151; color:var(--text); }
+  .water { display:flex; align-items:center; gap:16px; }
+  .ring { width:110px; height:110px; flex:none; }
+  .ring text { fill:var(--text); font-size:20px; font-weight:700; }
+  .muted { color:var(--muted); font-size:14px; }
+  ul { list-style:none; margin:12px 0 0; padding:0; }
+  li { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid #374151; }
+  li button { padding:4px 10px; background:transparent; color:var(--muted); font-size:20px; }
+  .day { margin-top:12px; }
+  .day b { display:block; margin-bottom:4px; }
+  label { font-size:12px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:8px 0; }
+</style>
+</head>
+<body>
+<h1>EasySport</h1>
+
+<section>
+  <h2>Water today</h2>
+  <div class="water">
+    <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
+      <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="12" fill="none"/>
+      <circle id="ringFill" cx="60" cy="60" r="50" stroke="var(--accent)" stroke-width="12" fill="none"
+              stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
+      <text id="ringText" x="60" y="67" text-anchor="middle">0/8</text>
+    </svg>
+    <div>
+      <div class="row">
+        <button id="waterMinus" class="ghost" aria-label="Remove a glass">−</button>
+        <button id="waterPlus">+1 glass</button>
+      </div>
+      <p class="muted">Goal: <input id="goal" type="number" min="1" max="30" inputmode="numeric" style="width:64px;display:inline-block;padding:4px 6px"> glasses</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Log exercise</h2>
+  <form id="exForm">
+    <input id="exName" placeholder="Exercise (e.g. Squat)" list="exNames" required autocomplete="off">
+    <datalist id="exNames"></datalist>
+    <div class="grid">
+      <div><label>Sets</label><input id="exSets" type="number" min="1" inputmode="numeric" value="3" required></div>
+      <div><label>Reps</label><input id="exReps" type="number" min="1" inputmode="numeric" value="10" required></div>
+      <div><label>Weight (kg)</label><input id="exKg" type="number" min="0" step="0.5" inputmode="decimal" placeholder="—"></div>
+    </div>
+    <button type="submit" style="width:100%">Add</button>
+  </form>
+  <ul id="todayList"></ul>
+</section>
+
+<section>
+  <h2>History</h2>
+  <div id="history"><p class="muted">Nothing logged yet.</p></div>
+</section>
+
+<script>
+const KEY = 'easysport-v1';
+const data = JSON.parse(localStorage.getItem(KEY) || '{"goal":8,"days":{}}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+// local date, not UTC, so "today" flips at the user's midnight
+const today = () => new Date().toLocaleDateString('en-CA');
+const day = (d = today()) => (data.days[d] ??= { water: 0, ex: [] });
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = e => `${e.sets}×${e.reps}${e.kg ? ` @ ${e.kg} kg` : ''}`;
+
+function render() {
+  const t = day();
+  const pct = Math.min(t.water / data.goal, 1);
+  $('ringFill').style.strokeDashoffset = 314 * (1 - pct);
+  $('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
+  $('ringText').textContent = `${t.water}/${data.goal}`;
+  $('goal').value = data.goal;
+
+  $('todayList').innerHTML = t.ex.map((e, i) =>
+    `<li><span><b>${esc(e.name)}</b> <span class="muted">${fmt(e)}</span></span>
+     <button data-i="${i}" aria-label="Delete">×</button></li>`).join('');
+
+  const names = new Set(Object.values(data.days).flatMap(d => d.ex.map(e => e.name)));
+  $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
+
+  const past = Object.keys(data.days).filter(d => d !== today()).sort().reverse()
+    .filter(d => data.days[d].water || data.days[d].ex.length);
+  $('history').innerHTML = past.length ? past.map(d => {
+    const x = data.days[d];
+    return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}</b>
+      <span class="muted">💧 ${x.water} glasses</span>
+      ${x.ex.map(e => `<div class="muted">${esc(e.name)} — ${fmt(e)}</div>`).join('')}</div>`;
+  }).join('') : '<p class="muted">Nothing logged yet.</p>';
+}
+
+$('waterPlus').onclick = () => { day().water++; save(); render(); };
+$('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
+$('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = g; save(); } render(); };
+$('exForm').onsubmit = e => {
+  e.preventDefault();
+  day().ex.push({ name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 });
+  save(); render();
+  $('exName').value = ''; $('exKg').value = '';
+};
+$('todayList').onclick = e => { const i = e.target.dataset.i; if (i !== undefined) { day().ex.splice(i, 1); save(); render(); } };
+// refresh when the app comes back from the background (e.g. next morning)
+document.addEventListener('visibilitychange', () => document.hidden || render());
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
