@@ -46,10 +46,22 @@
   li button.dot { width:28px; height:28px; padding:0; border-radius:50%; border:2px solid var(--green); }
   li button.dot.on { background:var(--green); }
   li.done b, li.done .muted { color:var(--green); }
+  .spread { justify-content:space-between; }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; text-align:center; font-size:14px; }
+  .cal > * { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:50%; position:relative; }
+  .cal .w { background:var(--accent); color:#0b1220; font-weight:600; }
+  .cal .g::after { content:''; position:absolute; bottom:3px; width:5px; height:5px; border-radius:50%; background:var(--green); }
+  .cal .w.g::after { background:#0b1220; }
+  .cal .t { outline:2px solid var(--text); }
 </style>
 </head>
 <body>
 <h1>EasySport</h1>
+
+<section data-tab="today">
+  <div class="row spread"><b id="weekStreak"></b><b id="waterStreak"></b></div>
+  <p class="muted" style="margin-bottom:0">This week: <span id="weekCount"></span>/<input id="weekGoal" type="number" min="1" max="7" inputmode="numeric" aria-label="Weekly workout goal" style="width:56px;display:inline-block;padding:4px 6px"> workouts</p>
+</section>
 
 <section data-tab="today">
   <h2>Water today</h2>
@@ -101,6 +113,15 @@
 </section>
 
 <section data-tab="history">
+  <div class="row spread">
+    <button id="calPrev" type="button" class="ghost" aria-label="Previous month">‹</button>
+    <h2 id="calTitle" style="margin:0"></h2>
+    <button id="calNext" type="button" class="ghost" aria-label="Next month">›</button>
+  </div>
+  <div id="cal" class="cal"></div>
+</section>
+
+<section data-tab="history">
   <h2>History</h2>
   <div id="history"><p class="muted">Nothing logged yet.</p></div>
 </section>
@@ -123,6 +144,7 @@
 const KEY = 'easysport-v1';
 const data = JSON.parse(localStorage.getItem(KEY) || '{"goal":8,"days":{}}');
 data.templates ??= []; // added in batch 2; older saves don't have it
+data.weekGoal ??= 3; // added in batch 3
 const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 // local date, not UTC, so "today" flips at the user's midnight
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -146,6 +168,28 @@ const records = () => {
   return prs;
 };
 
+// date maths on local YYYY-MM-DD strings; noon keeps daylight-saving shifts from changing the day
+const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
+const monday = d => addDays(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
+const workedOut = d => data.days[d]?.ex.length > 0;
+// shortcut: uses today's water goal for every past day because past goals aren't stored
+const waterHit = d => (data.days[d]?.water ?? 0) >= data.goal;
+const weekCount = mon => [0, 1, 2, 3, 4, 5, 6].filter(i => workedOut(addDays(mon, i))).length;
+// full weeks back from last week, plus this week once it already hit the goal
+const weekStreak = () => {
+  const mon = monday(today());
+  let n = weekCount(mon) >= data.weekGoal ? 1 : 0;
+  for (let w = addDays(mon, -7); weekCount(w) >= data.weekGoal; w = addDays(w, -7)) n++;
+  return n;
+};
+const waterStreak = () => {
+  let n = waterHit(today()) ? 1 : 0;
+  for (let d = addDays(today(), -1); waterHit(d); d = addDays(d, -1)) n++;
+  return n;
+};
+let calMonth = new Date(); calMonth.setDate(1);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
 function show(tab) {
   document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
   document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -160,6 +204,23 @@ function render() {
   $('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
   $('ringText').textContent = `${t.water}/${data.goal}`;
   $('goal').value = data.goal;
+
+  const ws = weekStreak();
+  $('weekStreak').textContent = ws ? `🔥 ${plural(ws, 'week')}` : 'No streak yet';
+  $('waterStreak').textContent = `💧 ${plural(waterStreak(), 'day')}`;
+  $('weekCount').textContent = weekCount(monday(today()));
+  $('weekGoal').value = data.weekGoal;
+
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $('calTitle').textContent = calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $('cal').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<span class="muted" aria-hidden="true">${w}</span>`).join('') +
+    '<span></span>'.repeat((new Date(y, m, 1).getDay() + 6) % 7) +
+    Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => {
+      const dt = new Date(y, m, i + 1), d = dt.toLocaleDateString('en-CA'), w = workedOut(d), g = waterHit(d);
+      const label = [dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (w || g ? ':' : ''),
+        [w && 'workout', g && 'water goal'].filter(Boolean).join(', ')].join(' ').trim();
+      return `<span role="img" aria-label="${label}" class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't' : ''}">${i + 1}</span>`;
+    }).join('');
 
   const prs = records(), cup = e => prs.has(e) ? ' 🏆' : '';
   $('todayList').innerHTML = t.ex.map((e, i) => {
@@ -195,6 +256,9 @@ function render() {
 $('waterPlus').onclick = () => { day().water++; save(); render(); };
 $('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
 $('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = g; save(); } render(); };
+$('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = g; save(); } render(); };
+$('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); render(); };
+$('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
 $('exForm').onsubmit = e => {
   e.preventDefault();
   day().ex.push({ name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 });
@@ -238,7 +302,8 @@ const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && 
 const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
   Object.entries(x.days).every(([k, d]) => isDate(k) && isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
-    (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry)));
+    (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry))) &&
+  (x.weekGoal === undefined || Number.isInteger(x.weekGoal) && x.weekGoal >= 1 && x.weekGoal <= 7);
 $('importFile').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = ''; // so the same file can be picked again
@@ -247,7 +312,7 @@ $('importFile').onchange = async e => {
   try { x = JSON.parse(await file.text()); } catch { x = null; }
   if (!validBackup(x)) return alert('That file is not an EasySport backup. Nothing was changed.');
   if (!confirm('This replaces all your current data. Continue?')) return;
-  data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? [];
+  data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? []; data.weekGoal = x.weekGoal ?? 3;
   save(); render();
 };
 $('todayList').onclick = e => {
