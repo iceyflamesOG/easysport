@@ -20,7 +20,8 @@
   h2 { margin:0 0 12px; font-size:18px; }
   section { background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px; }
   .row { display:flex; gap:8px; align-items:center; }
-  input { width:100%; min-width:0; font-size:16px; padding:10px; border-radius:10px; border:1px solid #374151; background:#111827; color:var(--text); }
+  textarea { display:block; margin-top:12px; font-family:inherit; resize:vertical; }
+  input, textarea { width:100%; min-width:0; font-size:16px; padding:10px; border-radius:10px; border:1px solid #374151; background:#111827; color:var(--text); }
   button, .btn { font-size:16px; padding:10px 14px; border:0; border-radius:10px; background:var(--accent); color:#0b1220; font-weight:600; }
   button.ghost, .btn.ghost { background:#374151; color:var(--text); }
   .water { display:flex; align-items:center; gap:16px; }
@@ -168,6 +169,7 @@
   </form>
   <p id="rest" class="muted" role="timer" aria-live="off" style="margin:12px 0 0" hidden></p>
   <ul id="todayList"></ul>
+  <textarea id="note" maxlength="500" rows="2" placeholder="Note (how it went, pain, gym…)" aria-label="Workout note"></textarea>
 </section>
 
 <section data-tab="workout">
@@ -298,6 +300,27 @@ const workedOut = d => data.days[d]?.ex.length > 0;
 const waterHit = d => (data.days[d]?.water ?? 0) >= (data.days[d]?.goal ?? data.goal);
 const weekCount = mon => [0, 1, 2, 3, 4, 5, 6].filter(i => workedOut(addDays(mon, i))).length;
 const weekGoalOf = mon => [0, 1, 2, 3, 4, 5, 6].map(i => data.days[addDays(mon, i)]?.wg).filter(Boolean).at(-1) ?? data.weekGoal;
+// milestones: one-off celebrations. The highest level shown per kind lives in its own key, outside data and backups.
+const MILES = { w: [10, 25, 50, 100, 250, 500], s: [100, 500, 1000, 5000], g: [30, 100, 365] };
+const MILE_TEXT = { w: 'workouts', s: 'sets ticked', g: 'water-goal days' };
+const levels = () => { // one pass: workouts, sets ticked and water-goal days, each turned into the highest milestone reached
+  const n = { w: 0, s: 0, g: 0 };
+  for (const [d, x] of Object.entries(data.days)) { if (x.ex.length) n.w++; for (const e of x.ex) n.s += e.done || 0; if (waterHit(d)) n.g++; }
+  for (const k in n) n[k] = MILES[k].findLast(m => m <= n[k]) ?? 0;
+  return n;
+};
+const seedMiles = () => localStorage.setItem('easysport-milestones', JSON.stringify(levels()));
+// first run: past totals count as already celebrated
+if (!localStorage.getItem('easysport-milestones')) seedMiles();
+// called only after a user action that can raise a total
+function milestones() {
+  const seen = JSON.parse(localStorage.getItem('easysport-milestones') || '{}'), now = levels();
+  const hit = Object.keys(now).filter(k => now[k] > (seen[k] ?? 0));
+  if (!hit.length) return;
+  localStorage.setItem('easysport-milestones', JSON.stringify({ ...seen, ...now }));
+  const k = hit.reduce((a, b) => now[b] > now[a] ? b : a); // several at once: one toast, for the biggest number
+  celebrate(`🎉 ${now[k].toLocaleString('en-US')} ${MILE_TEXT[k]}!`);
+}
 // full weeks back from last week, plus this week once it already hit the goal
 const weekStreak = () => {
   const mon = monday(today());
@@ -322,6 +345,7 @@ function show(tab) {
   if (TABS.includes(tab)) sessionStorage.setItem('easysport-tab', tab);
   scrollTo(0, 0);
   restClock();
+  if (tab === 'history') render(); // the note is saved without a render, so the day card catches up here
 }
 
 // rest clock: worked out from today's t1 (last set tick), so it stays right after the phone sleeps
@@ -568,16 +592,28 @@ function render() {
   $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
   const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
-  $('dayInfo').innerHTML = !x || !x.water && !x.ex.length && !x.bw ? '<p class="muted">Nothing logged this day.</p>' :
+  $('dayInfo').innerHTML = !x || !x.water && !x.ex.length && !x.bw && !x.note ? '<p class="muted">Nothing logged this day.</p>' :
     `<p>💧 ${x.water}/${x.goal ?? data.goal} glasses${x.bw ? ` · ⚖️ ${x.bw} kg` : ''}</p>` +
     (x.ex.length ? `<p class="muted">🏋 ${plural(x.ex.length, 'exercise')}${len}</p><ul>${x.ex.map(e =>
       `<li><span><b>${link(e)}</b><br><span class="muted">${fmt(e)}${cup(e)}</span></span>
        <span class="muted">${e.done ? (e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`) : ''}</span></li>`).join('')}</ul>`
-      : '<p class="muted">No workout.</p>');
+      : '<p class="muted">No workout.</p>') +
+    // free text: always through esc()
+    (x.note ? `<p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</p>` : '');
+  // never overwrite what's being typed
+  if (document.activeElement !== $('note')) $('note').value = t.note ?? '';
   tickRest();
 }
 
-$('waterPlus').onclick = () => { day().water++; save(); render(); };
+$('waterPlus').onclick = () => { day().water++; save(); render(); milestones(); };
+// saved on change and on blur (iOS can skip change when the app closes); no render, so a tap elsewhere isn't swallowed
+$('note').onchange = $('note').onblur = e => {
+  const v = e.target.value.trim(), t = day();
+  e.target.value = v;
+  if (v === (t.note ?? '')) return;
+  if (v) t.note = v; else delete t.note;
+  save();
+};
 $('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
 // a goal change also moves today's stamp; past days keep theirs
 $('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = day().goal = g; save(); } render(); };
@@ -605,6 +641,7 @@ $('exForm').onsubmit = e => {
   day().ex.push(x);
   save(); render();
   if (had && records().has(x)) celebrate(`🏆 New record: ${x.name} ${w ? x.kg + ' kg' : x.reps + ' reps'}`);
+  else milestones(); // a record's toast wins; a milestone then shows on the next action
   resetForm();
 };
 $('exCancel').onclick = resetForm;
@@ -678,7 +715,8 @@ const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && 
 const isWg = g => Number.isInteger(g) && g >= 1 && g <= 7;
 const optPos = v => v === undefined || isNum(v) && v > 0; // optional field: missing, or a number above 0
 const isDay = d => isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry) &&
-  optPos(d.goal) && (d.wg === undefined || isWg(d.wg)) && optPos(d.bw) && optPos(d.t0) && optPos(d.t1);
+  optPos(d.goal) && (d.wg === undefined || isWg(d.wg)) && optPos(d.bw) && optPos(d.t0) && optPos(d.t1) &&
+  (d.note === undefined || typeof d.note === 'string' && d.note.length <= 500);
 const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
   Object.entries(x.days).every(([k, d]) => isDate(k) && isDay(d)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
@@ -693,6 +731,7 @@ $('importFile').onchange = async e => {
   if (!validBackup(x)) return alert('That file is not an EasySport backup. Nothing was changed.');
   if (!confirm('This replaces all your current data. Continue?')) return;
   data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? []; data.weekGoal = x.weekGoal ?? 3; stampAll();
+  seedMiles(); // imported totals count as celebrated, so the next tick doesn't toast old milestones
   save(); render();
 };
 $('todayList').onclick = e => {
@@ -707,9 +746,10 @@ $('todayList').onclick = e => {
   const b = e.target.closest('button[data-i]');
   if (!b) return;
   const i = +b.dataset.i, x = t.ex[i];
+  let up = false;
   // a dot fills up to itself; tapping a filled dot drops the count to just before it
   if (b.dataset.d) {
-    const k = +b.dataset.d, up = k > (x.done || 0);
+    const k = +b.dataset.d; up = k > (x.done || 0);
     x.done = up ? k : k - 1;
     if (up) { const now = Date.now(); t.t0 ??= now; t.t1 = now; } // only ticks that add a set move the workout clock
   }
@@ -721,6 +761,7 @@ $('todayList').onclick = e => {
     $('undo').innerHTML = `<span>Deleted ${esc(x.name)}</span><button type="button">Undo</button>`;
   }
   save(); render();
+  if (up) milestones();
 };
 $('undo').onclick = e => {
   if (!e.target.closest('button') || !undo) return;
