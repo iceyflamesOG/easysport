@@ -48,6 +48,19 @@
   li.done b, li.done .muted { color:var(--green); }
   .spread { justify-content:space-between; }
   section.off { display:none; } /* dismissed summary; show() only toggles hidden, so it can't bring it back */
+  [hidden] { display:none !important; } /* show() hides with the attribute, even on grid and flex blocks */
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .tile { width:100%; height:100%; min-height:150px; display:flex; flex-direction:column; align-items:flex-start; gap:4px;
+          padding:14px; border-radius:16px; background:var(--card); color:var(--text); font-weight:400; text-align:left; overflow-wrap:anywhere; }
+  .tile b { font-size:20px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .tilebox { position:relative; }
+  .tilebox .tile { padding-bottom:60px; }
+  .plus { position:absolute; left:12px; right:12px; bottom:12px; min-height:44px; padding:8px; }
+  .week { display:flex; gap:5px; margin:4px 0; }
+  .week i { width:12px; height:12px; border-radius:50%; border:2px solid var(--accent); }
+  .week i.on { background:var(--accent); }
+  label.set { font-size:16px; color:var(--text); }
+  .num { width:72px; text-align:center; flex:none; }
   .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; text-align:center; font-size:14px; }
   .cal > * { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:50%; position:relative; }
   .cal .w { background:var(--accent); color:#0b1220; font-weight:600; }
@@ -73,7 +86,10 @@
 </style>
 </head>
 <body>
-<h1>EasySport</h1>
+<header class="row spread" style="margin-bottom:16px">
+  <div><h1 style="margin:0">EasySport</h1><span id="todayDate" class="muted"></span></div>
+  <button id="gear" type="button" class="ghost" data-go="settings" aria-label="Settings">⚙</button>
+</header>
 
 <section id="summary" data-tab="today" aria-label="Last week summary">
   <div class="row spread"><h2 style="margin:0">Last week</h2>
@@ -82,13 +98,20 @@
   <p id="summaryLine" class="muted" style="margin-bottom:0"></p>
 </section>
 
-<section data-tab="today">
-  <div class="row spread"><b id="weekStreak"></b><b id="waterStreak"></b></div>
-  <p class="muted" style="margin-bottom:0">This week: <span id="weekCount"></span>/<input id="weekGoal" type="number" min="1" max="7" inputmode="numeric" aria-label="Weekly workout goal" style="width:56px;display:inline-block;padding:4px 6px"> workouts</p>
-</section>
+<!-- tiles are plain buttons; +1 glass sits beside the water tile's button, not inside it -->
+<div class="tiles" data-tab="today">
+  <div class="tilebox">
+    <button id="tileWater" type="button" class="tile" data-go="water"></button>
+    <button id="tilePlus" type="button" class="plus" aria-label="Add a glass of water">+1 glass</button>
+  </div>
+  <button id="tileWorkout" type="button" class="tile" data-go="log"></button>
+  <button id="tileStreak" type="button" class="tile" data-go="history"></button>
+  <button id="tileRecord" type="button" class="tile"></button>
+</div>
 
-<section data-tab="today">
-  <h2>Water today</h2>
+<section data-tab="water">
+  <button type="button" class="ghost" data-back>← Back</button>
+  <h2 style="margin-top:16px">Water today</h2>
   <div class="water">
     <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
       <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="12" fill="none"/>
@@ -101,7 +124,6 @@
         <button id="waterMinus" class="ghost" aria-label="Remove a glass">−</button>
         <button id="waterPlus">+1 glass</button>
       </div>
-      <p class="muted">Goal: <input id="goal" type="number" min="1" max="30" inputmode="numeric" style="width:64px;display:inline-block;padding:4px 6px"> glasses</p>
     </div>
   </div>
 </section>
@@ -111,8 +133,9 @@
   <span class="row"><input id="bw" type="number" min="0" step="0.1" inputmode="decimal" placeholder="—" style="width:96px;text-align:center"> <span class="muted">kg</span></span>
 </div></section>
 
-<section data-tab="today">
-  <h2>Log exercise</h2>
+<section data-tab="log">
+  <button type="button" class="ghost" data-back>← Back</button>
+  <h2 style="margin-top:16px">Log exercise</h2>
   <form id="exForm">
     <input id="exName" placeholder="Exercise (e.g. Squat)" list="exNames" required autocomplete="off">
     <datalist id="exNames"></datalist>
@@ -151,7 +174,7 @@
 </section>
 
 <section data-tab="exercise">
-  <button id="exBack" type="button" class="ghost">← Back</button>
+  <button type="button" class="ghost" data-back>← Back</button>
   <h2 id="exTitle" style="margin-top:16px"></h2>
   <p id="exBest"></p>
   <p id="exChartLabel" class="muted"></p>
@@ -179,7 +202,16 @@
   <div id="history"><p class="muted">Nothing logged yet.</p></div>
 </section>
 
-<section data-tab="history">
+<section data-tab="settings">
+  <button type="button" class="ghost" data-back>← Back</button>
+  <h2 style="margin-top:16px">Settings</h2>
+  <ul>
+    <li><label for="goal" class="set">Water goal (glasses a day)</label><input id="goal" type="number" min="1" max="30" inputmode="numeric" class="num"></li>
+    <li><label for="weekGoal" class="set">Workouts a week</label><input id="weekGoal" type="number" min="1" max="7" inputmode="numeric" class="num"></li>
+  </ul>
+</section>
+
+<section data-tab="settings">
   <h2>Backup</h2>
   <div class="row">
     <button id="exportBtn" type="button" class="ghost">Export backup</button>
@@ -214,18 +246,19 @@ const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = e => `${e.sets}×${e.reps}${e.kg ? ` @ ${e.kg} kg` : ''}`;
 const plain = ({ name, sets, reps, kg }) => ({ name, sets, reps, kg });
-const ago = d => {
-  if (!d) return 'never done';
+const since = d => {
   const n = Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
-  return 'last done ' + (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
+  return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
 };
+const ago = d => d ? 'last done ' + since(d) : 'never done';
 // a record beats every earlier entry for that name (oldest day first, then order within the day);
 // weighted entries compare kg, bodyweight entries (kg 0) compare reps, and the two groups never mix
 const records = () => {
   const best = {}, prs = new Set();
+  prs.firsts = new Set(); // first log in its group: a record, but nothing was beaten
   for (const d of Object.keys(data.days).sort()) for (const e of data.days[d].ex) {
     const w = e.kg > 0, v = w ? e.kg : e.reps, k = e.name.toLowerCase() + (w ? '|kg' : '|bw');
-    if (v > 0 && v > (best[k] ?? 0)) { best[k] = v; prs.add(e); }
+    if (v > 0 && v > (best[k] ?? 0)) { if (!(k in best)) prs.firsts.add(e); best[k] = v; prs.add(e); }
   }
   return prs;
 };
@@ -259,10 +292,12 @@ const waterStreak = () => {
 let calMonth = new Date(); calMonth.setDate(1);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+const TABS = ['today', 'workout', 'history'];
 function show(tab) {
   document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
   document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (tab !== 'exercise') sessionStorage.setItem('easysport-tab', tab); // so ← Back and a reload land on the last real tab
+  // inner screens (water, log, settings, exercise) aren't remembered, so ← Back and a reload land on the last real tab
+  if (TABS.includes(tab)) sessionStorage.setItem('easysport-tab', tab);
   scrollTo(0, 0);
 }
 
@@ -309,11 +344,24 @@ function render() {
   $('ringText').textContent = `${t.water}/${data.goal}`;
   $('goal').value = data.goal;
 
-  const ws = weekStreak();
-  $('weekStreak').textContent = ws ? `🔥 ${plural(ws, 'week')}` : 'No streak yet';
-  $('waterStreak').textContent = `💧 ${plural(waterStreak(), 'day')}`;
-  $('weekCount').textContent = weekCount(monday(today()));
   $('weekGoal').value = data.weekGoal;
+  $('todayDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // home tiles
+  $('tileWater').innerHTML = `<span>💧 Water</span><svg viewBox="0 0 120 120" width="52" height="52" aria-hidden="true">
+      <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="14" fill="none"/>
+      <circle cx="60" cy="60" r="50" stroke="${pct >= 1 ? 'var(--green)' : 'var(--accent)'}" stroke-width="14" fill="none" stroke-linecap="round"
+        transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/></svg><b>${t.water}/${data.goal}</b>`;
+  $('tileWater').setAttribute('aria-label', `Water, ${t.water} of ${data.goal} glasses. Open water`);
+  const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
+  $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
+    <span class="muted">${t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
+  $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
+  const ws = weekStreak(), wa = waterStreak(), mon = monday(today());
+  const wk = [0, 1, 2, 3, 4, 5, 6].map(i => workedOut(addDays(mon, i)));
+  $('tileStreak').innerHTML = `<span>🔥 Streak</span><b>${plural(ws, 'week')}</b>
+    <span class="week">${wk.map(w => `<i${w ? ' class="on"' : ''}></i>`).join('')}</span><span class="muted">💧 ${plural(wa, 'day')}</span>`;
+  $('tileStreak').setAttribute('aria-label', `Streak, ${plural(ws, 'week')}, ${plural(wk.filter(Boolean).length, 'workout')} this week, water ${plural(wa, 'day')}. Open history`);
 
   $('bw').value = t.bw ?? '';
   const bws = Object.keys(data.days).sort().filter(d => data.days[d].bw).map(d => ({ d, v: data.days[d].bw }));
@@ -359,6 +407,21 @@ function render() {
   exKeys = [...seen.values()];
   const idx = new Map(exKeys.map((x, i) => [x.k, i]));
   const link = e => `<button type="button" class="link" data-ex="${idx.get(e.name.toLowerCase())}">${esc(e.name)}</button>`;
+
+  // records tile: the newest record that beat an earlier result (dates newest first, later entries in a day first)
+  let rec = null;
+  for (const d of dates) { const e = data.days[d].ex.findLast(e => prs.has(e) && !prs.firsts.has(e)); if (e) { rec = { d, e }; break; } }
+  const rt = $('tileRecord');
+  if (rec) {
+    const v = rec.e.kg > 0 ? `${rec.e.kg} kg` : `${rec.e.reps} reps`;
+    rt.innerHTML = `<span>🏆 Records</span><b>${esc(rec.e.name)}</b><span>${v}</span><span class="muted">${since(rec.d)}</span>`;
+    rt.setAttribute('aria-label', `Latest record, ${rec.e.name} ${v}, ${since(rec.d)}. Open ${rec.e.name}`);
+    rt.dataset.ex = idx.get(rec.e.name.toLowerCase()); delete rt.dataset.go;
+  } else {
+    rt.innerHTML = '<span>🏆 Records</span><b>None yet</b><span class="muted">Beat a past best to set one</span>';
+    rt.setAttribute('aria-label', 'Records, none yet. Open workout');
+    rt.dataset.go = 'workout'; delete rt.dataset.ex;
+  }
   $('exList').innerHTML = exKeys.map((x, i) =>
     `<li><span><b>${link(x)}</b><br><span class="muted">${ago(x.last)}</span></span></li>`).join('')
     || '<li class="muted">No exercises yet.</li>';
@@ -546,21 +609,25 @@ $('tplList').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   const p = data.templates[b.dataset.start ?? b.dataset.del];
-  if (b.dataset.start) { day().ex.push(...p.ex.map(plain)); p.lastUsed = today(); save(); render(); show('today'); }
+  if (b.dataset.start) { day().ex.push(...p.ex.map(plain)); p.lastUsed = today(); save(); render(); show('log'); }
   else if (confirm(`Delete template "${p.name}"?`)) { data.templates.splice(b.dataset.del, 1); save(); render(); }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ex]');
   if (b && exKeys[b.dataset.ex]) { exOpen = exKeys[b.dataset.ex].k; render(); show('exercise'); }
+  const go = e.target.closest('[data-go]');
+  if (go) show(go.dataset.go);
+  // every inner screen's ← Back returns to the tab it was opened from
+  if (e.target.closest('[data-back]')) { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); }
 });
-$('exBack').onclick = () => { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); };
+$('tilePlus').onclick = () => $('waterPlus').click(); // adds water without leaving home
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
 // refresh when the app comes back from the background (e.g. next morning)
 document.addEventListener('visibilitychange', () => document.hidden || render());
 
 render();
 const lastTab = sessionStorage.getItem('easysport-tab');
-show(['today', 'workout', 'history'].includes(lastTab) ? lastTab : 'today');
+show(TABS.includes(lastTab) ? lastTab : 'today');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
