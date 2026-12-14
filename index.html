@@ -200,6 +200,7 @@
 <section data-tab="history">
   <h2>History</h2>
   <div id="history"><p class="muted">Nothing logged yet.</p></div>
+  <button id="moreHist" type="button" class="ghost" style="width:100%;margin-top:12px" hidden>Show more</button>
 </section>
 
 <section data-tab="settings">
@@ -290,6 +291,7 @@ const waterStreak = () => {
   return n;
 };
 let calMonth = new Date(); calMonth.setDate(1);
+let histShown = 30; // history days on screen; back to 30 whenever the app reopens
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 const TABS = ['today', 'workout', 'history'];
@@ -468,7 +470,9 @@ function render() {
 
   const past = Object.keys(data.days).filter(d => d !== today()).sort().reverse()
     .filter(d => data.days[d].water || data.days[d].ex.length);
-  $('history').innerHTML = past.length ? past.map(d => {
+  // only the newest histShown days: formatting every date of a long log made each tap's render() slow
+  $('moreHist').hidden = past.length <= histShown;
+  $('history').innerHTML = past.length ? past.slice(0, histShown).map(d => {
     const x = data.days[d];
     return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}</b>
       <span class="muted">💧 ${x.water} glasses</span>
@@ -489,6 +493,7 @@ $('bw').onchange = e => {
 // UI state, kept out of data and backups: the Monday of the week the summary was dismissed
 $('summaryOk').onclick = () => { localStorage.setItem('easysport-summary-seen', monday(today())); render(); };
 $('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = day().wg = g; save(); } render(); };
+$('moreHist').onclick = () => { histShown += 30; render(); };
 $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); render(); };
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
 $('exForm').onsubmit = e => {
