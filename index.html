@@ -53,6 +53,16 @@
   .cal .g::after { content:''; position:absolute; bottom:3px; width:5px; height:5px; border-radius:50%; background:var(--green); }
   .cal .w.g::after { background:#0b1220; }
   .cal .t { outline:2px solid var(--text); }
+  button.link, li button.link { background:none; padding:0; border-radius:0; color:inherit; font:inherit; text-align:left; }
+  li > span:first-child, #exTitle { min-width:0; overflow-wrap:anywhere; }
+  .chart { width:100%; height:auto; display:block; }
+  .chart text { fill:var(--muted); font-size:11px; }
+  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:11; padding:12px 16px;
+           border-radius:12px; background:var(--green); color:#0b1220; font-weight:600; text-align:center; }
+  .toast:empty { display:none; }
+  .confetti { position:fixed; top:-12px; width:8px; height:12px; border-radius:2px; z-index:10; pointer-events:none;
+              animation:fall 1.5s ease-in forwards; }
+  @keyframes fall { to { transform:translate(var(--x), 100vh) rotate(540deg); opacity:0; } }
 </style>
 </head>
 <body>
@@ -112,6 +122,21 @@
   <ul id="tplList"></ul>
 </section>
 
+<section data-tab="workout">
+  <h2>Exercises</h2>
+  <ul id="exList"></ul>
+</section>
+
+<section data-tab="exercise">
+  <button id="exBack" type="button" class="ghost">← Back</button>
+  <h2 id="exTitle" style="margin-top:16px"></h2>
+  <p id="exBest"></p>
+  <p id="exChartLabel" class="muted"></p>
+  <div id="exChart"></div>
+  <h2 style="margin-top:16px">Recent sessions</h2>
+  <ul id="exRecent"></ul>
+</section>
+
 <section data-tab="history">
   <div class="row spread">
     <button id="calPrev" type="button" class="ghost" aria-label="Previous month">‹</button>
@@ -139,6 +164,7 @@
   <button type="button" data-show="workout">Workout</button>
   <button type="button" data-show="history">History</button>
 </nav>
+<div id="toast" class="toast" role="status"></div>
 
 <script>
 const KEY = 'easysport-v1';
@@ -193,8 +219,44 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 function show(tab) {
   document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
   document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  sessionStorage.setItem('easysport-tab', tab);
+  if (tab !== 'exercise') sessionStorage.setItem('easysport-tab', tab); // so ← Back and a reload land on the last real tab
   scrollTo(0, 0);
+}
+
+let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lowercase name of the open exercise page
+const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+// pts: [{d, v, pr}] oldest first; x follows real dates so gaps between sessions show
+function chart(name, pts, unit) {
+  const W = 300, L = 48, R = 292, T = 14, B = 118;
+  const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
+  const t0 = new Date(pts[0].d + 'T12:00'), span = new Date(pts.at(-1).d + 'T12:00') - t0;
+  const x = p => span ? L + (R - L) * (new Date(p.d + 'T12:00') - t0) / span : (L + R) / 2;
+  const y = v => hi > lo ? B - (B - T) * (v - lo) / (hi - lo) : (T + B) / 2;
+  const what = unit === 'kg' ? 'best weight' : 'best reps';
+  const label = pts.length === 1 ? `${name} ${what}, ${hi} ${unit}, 1 session`
+    : `${name} ${what}, ${lo} to ${hi} ${unit} over ${pts.length} sessions`;
+  return `<svg class="chart" viewBox="0 0 ${W} 140" role="img" aria-label="${esc(label)}">
+    <polyline points="${pts.map(p => `${x(p)},${y(p.v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
+    ${pts.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p.pr ? 6 : 4}" fill="${p.pr ? 'var(--green)' : 'var(--accent)'}"/>`).join('')}
+    <text x="${L - 8}" y="${y(hi) + 4}" text-anchor="end">${hi} ${unit}</text>
+    ${hi > lo ? `<text x="${L - 8}" y="${y(lo) + 4}" text-anchor="end">${lo} ${unit}</text>` : ''}
+    <text x="${pts.length > 1 ? L : W / 2}" y="136" text-anchor="${pts.length > 1 ? 'start' : 'middle'}">${shortDate(pts[0].d)}</text>
+    ${pts.length > 1 ? `<text x="${R}" y="136" text-anchor="end">${shortDate(pts.at(-1).d)}</text>` : ''}
+  </svg>${pts.length === 1 ? '<p class="muted">Log it again to see a trend.</p>' : ''}`;
+}
+
+function celebrate(text) {
+  $('toast').textContent = text;
+  clearTimeout(celebrate.t);
+  celebrate.t = setTimeout(() => $('toast').textContent = '', 2500);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.cssText = `left:${Math.random() * 100}%; background:hsl(${Math.random() * 360} 90% 60%); --x:${Math.random() * 120 - 60}px; animation-delay:${Math.random() * 0.3}s`;
+    document.body.append(c);
+    setTimeout(() => c.remove(), 2000);
+  }
 }
 
 function render() {
@@ -223,12 +285,43 @@ function render() {
     }).join('');
 
   const prs = records(), cup = e => prs.has(e) ? ' 🏆' : '';
+  // every exercise once, newest first; the first spelling met is the most recent one
+  const dates = Object.keys(data.days).sort().reverse(), seen = new Map();
+  for (const d of dates) for (const e of data.days[d].ex.slice().reverse()) {
+    const k = e.name.toLowerCase();
+    if (!seen.has(k)) seen.set(k, { k, name: e.name, last: d });
+  }
+  exKeys = [...seen.values()];
+  const idx = new Map(exKeys.map((x, i) => [x.k, i]));
+  const link = e => `<button type="button" class="link" data-ex="${idx.get(e.name.toLowerCase())}">${esc(e.name)}</button>`;
+  $('exList').innerHTML = exKeys.map((x, i) =>
+    `<li><span><b>${link(x)}</b><br><span class="muted">${ago(x.last)}</span></span></li>`).join('')
+    || '<li class="muted">No exercises yet.</li>';
+
+  const open = exOpen && seen.get(exOpen);
+  if (open) {
+    const mine = dates.flatMap(d => data.days[d].ex.filter(e => e.name.toLowerCase() === exOpen).slice().reverse().map(e => ({ d, e })));
+    const byKg = mine.some(({ e }) => e.kg > 0), unit = byKg ? 'kg' : 'reps';
+    const pts = [];
+    for (const { d, e } of mine.slice().reverse()) { // oldest first, one point per day holding its best value
+      const v = byKg ? e.kg : e.reps, p = pts.at(-1);
+      if (p?.d === d) { p.v = Math.max(p.v, v); p.pr ||= prs.has(e); } else pts.push({ d, v, pr: prs.has(e) });
+    }
+    const best = pts.reduce((a, p) => p.v > a.v ? p : a); // earliest day that reached the top value
+    $('exTitle').textContent = open.name;
+    $('exBest').textContent = byKg ? `🏆 ${best.v} kg · ${shortDate(best.d)}` : `Best: ${best.v} reps · ${shortDate(best.d)}`;
+    $('exChartLabel').textContent = byKg ? 'Best weight per day' : 'Best reps per day (no weight logged)';
+    $('exChart').innerHTML = chart(open.name, pts, unit);
+    $('exRecent').innerHTML = mine.slice(0, 10).map(({ d, e }) =>
+      `<li><span>${shortDate(d)}</span><span class="muted">${fmt(e)}${cup(e)}</span></li>`).join('');
+  }
+
   $('todayList').innerHTML = t.ex.map((e, i) => {
     // shortcut: at most 30 dots so a huge set count can't flood the page; raise if anyone logs more
     const n = Math.min(e.sets, 30), done = e.done || 0;
     const dots = Array.from({ length: n }, (_, k) =>
       `<button type="button" class="dot${k < done ? ' on' : ''}" data-i="${i}" data-d="${k + 1}" aria-label="Set ${k + 1} of ${n}" aria-pressed="${k < done}"></button>`).join('');
-    return `<li${done >= n ? ' class="done"' : ''}><span><b>${esc(e.name)}</b> <span class="muted">${fmt(e)}${cup(e)}</span>
+    return `<li${done >= n ? ' class="done"' : ''}><span><b>${link(e)}</b> <span class="muted">${fmt(e)}${cup(e)}</span>
      <span class="dots">${dots}</span></span>
      <button data-i="${i}" aria-label="Delete">×</button></li>`;
   }).join('');
@@ -248,7 +341,7 @@ function render() {
     const x = data.days[d];
     return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}</b>
       <span class="muted">💧 ${x.water} glasses</span>
-      ${x.ex.map(e => `<div class="muted">${esc(e.name)} — ${fmt(e)}${cup(e)}${
+      ${x.ex.map(e => `<div class="muted">${link(e)} — ${fmt(e)}${cup(e)}${
         e.done ? (e.done >= e.sets ? ' ✓' : ` · ${e.done}/${e.sets} sets`) : ''}</div>`).join('')}</div>`;
   }).join('') : '<p class="muted">Nothing logged yet.</p>';
 }
@@ -261,8 +354,13 @@ $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); rende
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
 $('exForm').onsubmit = e => {
   e.preventDefault();
-  day().ex.push({ name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 });
+  const x = { name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 };
+  const k = x.name.toLowerCase();
+  // no party for the very first weighted log of an exercise
+  const hadKg = Object.values(data.days).some(d => d.ex.some(o => o.kg > 0 && o.name.toLowerCase() === k));
+  day().ex.push(x);
   save(); render();
+  if (hadKg && records().has(x)) celebrate(`🏆 New record: ${x.name} ${x.kg} kg`);
   $('exName').value = ''; $('exKg').value = '';
 };
 // same as last time: newest day first, last entry of that day wins
@@ -339,6 +437,11 @@ $('tplList').onclick = e => {
   if (b.dataset.start) { day().ex.push(...p.ex.map(plain)); p.lastUsed = today(); save(); render(); show('today'); }
   else if (confirm(`Delete template "${p.name}"?`)) { data.templates.splice(b.dataset.del, 1); save(); render(); }
 };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ex]');
+  if (b && exKeys[b.dataset.ex]) { exOpen = exKeys[b.dataset.ex].k; render(); show('exercise'); }
+});
+$('exBack').onclick = () => { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); };
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
 // refresh when the app comes back from the background (e.g. next morning)
 document.addEventListener('visibilitychange', () => document.hidden || render());
