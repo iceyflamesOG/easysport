@@ -30,8 +30,6 @@
   ul { list-style:none; margin:12px 0 0; padding:0; }
   li { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid #374151; }
   li button { padding:4px 10px; background:transparent; color:var(--muted); font-size:20px; }
-  .day { margin-top:12px; }
-  .day b { display:block; margin-bottom:4px; }
   label { font-size:12px; color:var(--muted); }
   /* one field per row: three columns with − / + buttons don't fit a 375px screen */
   .grid { display:grid; gap:8px; margin:8px 0; }
@@ -67,6 +65,8 @@
   .cal .g::after { content:''; position:absolute; bottom:3px; width:5px; height:5px; border-radius:50%; background:var(--green); }
   .cal .w.g::after { background:#0b1220; }
   .cal .t { outline:2px solid var(--text); }
+  .cal button { padding:0; background:none; color:var(--text); font-size:14px; font-weight:400; border-radius:50%; }
+  .cal .sel { box-shadow:0 0 0 2px var(--card), 0 0 0 4px var(--green); } /* the day shown in the card below */
   button.link, li button.link { background:none; padding:0; border-radius:0; color:inherit; font:inherit; text-align:left; }
   li > span:first-child, #exTitle { min-width:0; overflow-wrap:anywhere; }
   .chart { width:100%; height:auto; display:block; }
@@ -198,6 +198,11 @@
   <div id="cal" class="cal"></div>
 </section>
 
+<section data-tab="history" aria-live="polite">
+  <h2 id="dayTitle"></h2>
+  <div id="dayInfo"></div>
+</section>
+
 <section id="bwCard" data-tab="history">
   <h2>Body weight</h2>
   <div id="bwChart"></div>
@@ -206,12 +211,6 @@
 <section id="setsCard" data-tab="history">
   <h2>Sets per week</h2>
   <div id="setsChart"></div>
-</section>
-
-<section data-tab="history">
-  <h2>History</h2>
-  <div id="history"><p class="muted">Nothing logged yet.</p></div>
-  <button id="moreHist" type="button" class="ghost" style="width:100%;margin-top:12px" hidden>Show more</button>
 </section>
 
 <section data-tab="settings">
@@ -304,7 +303,7 @@ const waterStreak = () => {
   return n;
 };
 let calMonth = new Date(); calMonth.setDate(1);
-let histShown = 30; // history days on screen; back to 30 whenever the app reopens
+let calDay = today(); // the calendar day shown in the card under it
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 const TABS = ['today', 'workout', 'history'];
@@ -443,7 +442,8 @@ function render() {
       const dt = new Date(y, m, i + 1), d = dt.toLocaleDateString('en-CA'), w = workedOut(d), g = waterHit(d);
       const label = [dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (w || g ? ':' : ''),
         [w && 'workout', g && 'water goal'].filter(Boolean).join(', ')].join(' ').trim();
-      return `<span role="img" aria-label="${label}" class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't' : ''}">${i + 1}</span>`;
+      return `<button type="button" data-day="${d}" aria-label="${label}" aria-pressed="${d === calDay}"
+        class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't ' : ''}${d === calDay ? 'sel' : ''}">${i + 1}</button>`;
     }).join('');
 
   const prs = records(), cup = e => prs.has(e) ? ' 🏆' : '';
@@ -539,19 +539,17 @@ function render() {
   const names = new Set(Object.values(data.days).flatMap(d => d.ex.map(e => e.name)));
   $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
 
-  const past = Object.keys(data.days).filter(d => d !== today()).sort().reverse()
-    .filter(d => data.days[d].water || data.days[d].ex.length);
-  // only the newest histShown days: formatting every date of a long log made each tap's render() slow
-  $('moreHist').hidden = past.length <= histShown;
-  $('history').innerHTML = past.length ? past.slice(0, histShown).map(d => {
-    const x = data.days[d];
-    // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
-    const len = x.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` <span class="muted">· ${minutes(x.t0, x.t1)} min</span>` : '';
-    return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}${len}</b>
-      <span class="muted">💧 ${x.water} glasses</span>
-      ${x.ex.map(e => `<div class="muted">${link(e)} — ${fmt(e)}${cup(e)}${
-        e.done ? (e.done >= e.sets ? ' ✓' : ` · ${e.done}/${e.sets} sets`) : ''}</div>`).join('')}</div>`;
-  }).join('') : '<p class="muted">Nothing logged yet.</p>';
+  // the tapped calendar day: water, body weight and the workout
+  const x = data.days[calDay];
+  $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
+  const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
+  $('dayInfo').innerHTML = !x || !x.water && !x.ex.length && !x.bw ? '<p class="muted">Nothing logged this day.</p>' :
+    `<p>💧 ${x.water}/${x.goal ?? data.goal} glasses${x.bw ? ` · ⚖️ ${x.bw} kg` : ''}</p>` +
+    (x.ex.length ? `<p class="muted">🏋 ${plural(x.ex.length, 'exercise')}${len}</p><ul>${x.ex.map(e =>
+      `<li><span><b>${link(e)}</b><br><span class="muted">${fmt(e)}${cup(e)}</span></span>
+       <span class="muted">${e.done ? (e.done >= e.sets ? '✓' : `${e.done}/${e.sets} sets`) : ''}</span></li>`).join('')}</ul>`
+      : '<p class="muted">No workout.</p>');
   tickRest();
 }
 
@@ -567,7 +565,7 @@ $('bw').onchange = e => {
 // UI state, kept out of data and backups: the Monday of the week the summary was dismissed
 $('summaryOk').onclick = () => { localStorage.setItem('easysport-summary-seen', monday(today())); render(); };
 $('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = day().wg = g; save(); } render(); };
-$('moreHist').onclick = () => { histShown += 30; render(); };
+$('cal').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { calDay = b.dataset.day; render(); } };
 $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); render(); };
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
 $('exForm').onsubmit = e => {
