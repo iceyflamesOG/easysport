@@ -461,7 +461,7 @@ function render() {
 
   $('tplList').innerHTML = data.templates.map((p, i) =>
     `<li><span><b>${esc(p.name)}</b><br><span class="muted">${p.ex.length} exercise${p.ex.length === 1 ? '' : 's'} · ${ago(p.lastUsed)}</span></span>
-     <span><button type="button" class="start" data-start="${i}">Start</button>
+     <span class="acts"><button type="button" class="start" data-start="${i}">Start</button>
      <button type="button" data-del="${i}" aria-label="Delete template ${esc(p.name)}">×</button></span></li>`).join('')
     || '<li class="muted">No templates yet.</li>';
 
