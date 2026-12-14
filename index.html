@@ -162,6 +162,7 @@
       <button id="exCancel" type="button" class="ghost" hidden>Cancel</button>
     </div>
   </form>
+  <p id="rest" class="muted" role="timer" aria-live="off" style="margin:12px 0 0" hidden></p>
   <ul id="todayList"></ul>
 </section>
 
@@ -304,7 +305,28 @@ function show(tab) {
   // inner screens (water, log, settings, exercise) aren't remembered, so ← Back and a reload land on the last real tab
   if (TABS.includes(tab)) sessionStorage.setItem('easysport-tab', tab);
   scrollTo(0, 0);
+  restClock();
 }
+
+// rest clock: worked out from today's t1 (last set tick), so it stays right after the phone sleeps
+function tickRest() {
+  const t = data.days[today()], s = t?.t1 ? Math.max(0, Math.floor((Date.now() - t.t1) / 1000)) : -1;
+  // shortcut: fixed 10 min cutoff after the last tick; make it a setting if anyone rests longer
+  const on = s >= 0 && s <= 600 && t.ex.some(e => (e.done || 0) < e.sets);
+  $('rest').hidden = !on;
+  if (on) $('rest').textContent = `Rest ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+let restTimer = null;
+// ticks once a second only while the Log screen is on screen
+function restClock() {
+  clearInterval(restTimer);
+  restTimer = !document.hidden && !$('rest').closest('section').hidden ? setInterval(tickRest, 1000) : null;
+  tickRest();
+}
+const minutes = (a, b) => Math.round((b - a) / 60000);
+// "so far" only mid-workout (sets left, last tick within the rest cutoff); otherwise the finished first-to-last-tick length
+const workoutLen = (t, setsLeft) => setsLeft && Date.now() - t.t1 <= 600000
+  ? `${minutes(t.t0, Date.now())} min so far` : `${minutes(t.t0, t.t1)} min workout`;
 
 let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lowercase name of the open exercise page
 const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -373,7 +395,7 @@ function render() {
     $('tileStart').dataset.start = data.templates.indexOf(next);
   } else {
     $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
-      <span class="muted">${t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
+      <span class="muted">${t.t0 ? workoutLen(t, setsDone < setsAll) : t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
     $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
   }
   const ws = weekStreak(), wa = waterStreak(), mon = monday(today());
@@ -491,11 +513,14 @@ function render() {
   $('moreHist').hidden = past.length <= histShown;
   $('history').innerHTML = past.length ? past.slice(0, histShown).map(d => {
     const x = data.days[d];
-    return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}</b>
+    // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
+    const len = x.t0 && x.t1 > x.t0 && x.t1 - x.t0 < 4 * 36e5 ? ` <span class="muted">· ${minutes(x.t0, x.t1)} min</span>` : '';
+    return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}${len}</b>
       <span class="muted">💧 ${x.water} glasses</span>
       ${x.ex.map(e => `<div class="muted">${link(e)} — ${fmt(e)}${cup(e)}${
         e.done ? (e.done >= e.sets ? ' ✓' : ` · ${e.done}/${e.sets} sets`) : ''}</div>`).join('')}</div>`;
   }).join('') : '<p class="muted">Nothing logged yet.</p>';
+  tickRest();
 }
 
 $('waterPlus').onclick = () => { day().water++; save(); render(); };
@@ -592,8 +617,9 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && isNum(e.reps) && isNum(e.kg) &&
   (e.done === undefined || isNum(e.done));
 const isWg = g => Number.isInteger(g) && g >= 1 && g <= 7;
+const optPos = v => v === undefined || isNum(v) && v > 0; // optional field: missing, or a number above 0
 const isDay = d => isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry) &&
-  (d.goal === undefined || isNum(d.goal) && d.goal > 0) && (d.wg === undefined || isWg(d.wg)) && (d.bw === undefined || isNum(d.bw) && d.bw > 0);
+  optPos(d.goal) && (d.wg === undefined || isWg(d.wg)) && optPos(d.bw) && optPos(d.t0) && optPos(d.t1);
 const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
   Object.entries(x.days).every(([k, d]) => isDate(k) && isDay(d)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
@@ -623,7 +649,11 @@ $('todayList').onclick = e => {
   if (!b) return;
   const i = +b.dataset.i, x = t.ex[i];
   // a dot fills up to itself; tapping a filled dot drops the count to just before it
-  if (b.dataset.d) { const k = +b.dataset.d; x.done = k <= (x.done || 0) ? k - 1 : k; }
+  if (b.dataset.d) {
+    const k = +b.dataset.d, up = k > (x.done || 0);
+    x.done = up ? k : k - 1;
+    if (up) { const now = Date.now(); t.t0 ??= now; t.t1 = now; } // only ticks that add a set move the workout clock
+  }
   else {
     t.ex.splice(i, 1);
     clearTimeout(undo?.t); // only the latest delete can be undone
@@ -666,7 +696,7 @@ $('tilePlus').onclick = () => $('waterPlus').click(); // adds water without leav
 $('tileStart').onclick = () => startTemplate(data.templates[$('tileStart').dataset.start]);
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
 // refresh when the app comes back from the background (e.g. next morning)
-document.addEventListener('visibilitychange', () => document.hidden || render());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); restClock(); });
 
 render();
 const lastTab = sessionStorage.getItem('easysport-tab');
