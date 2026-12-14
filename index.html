@@ -111,6 +111,7 @@
   <button id="tileStreak" type="button" class="tile" data-go="history"></button>
   <button id="tileRecord" type="button" class="tile"></button>
 </div>
+<div data-tab="today"><p id="backupNag" class="muted" style="margin:0 0 16px" hidden></p></div>
 
 <section data-tab="water">
   <button type="button" class="ghost" data-back>← Back</button>
@@ -181,6 +182,7 @@
   <button type="button" class="ghost" data-back>← Back</button>
   <h2 id="exTitle" style="margin-top:16px"></h2>
   <p id="exBest"></p>
+  <p id="exStall" class="muted" hidden></p>
   <p id="exChartLabel" class="muted"></p>
   <div id="exChart"></div>
   <h2 style="margin-top:16px">Recent sessions</h2>
@@ -199,6 +201,11 @@
 <section id="bwCard" data-tab="history">
   <h2>Body weight</h2>
   <div id="bwChart"></div>
+</section>
+
+<section id="setsCard" data-tab="history">
+  <h2>Sets per week</h2>
+  <div id="setsChart"></div>
 </section>
 
 <section data-tab="history">
@@ -222,6 +229,7 @@
     <button id="exportBtn" type="button" class="ghost">Export backup</button>
     <label class="btn ghost">Import backup<input id="importFile" type="file" accept=".json,application/json" hidden></label>
   </div>
+  <p id="lastBackup" class="muted" style="margin:12px 0 0"></p>
 </section>
 
 <nav class="tabs">
@@ -251,8 +259,9 @@ const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = e => `${e.sets}×${e.reps}${e.kg ? ` @ ${e.kg} kg` : ''}`;
 const plain = ({ name, sets, reps, kg }) => ({ name, sets, reps, kg });
+const daysSince = d => Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
 const since = d => {
-  const n = Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
+  const n = daysSince(d);
   return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
 };
 const ago = d => d ? 'last done ' + since(d) : 'never done';
@@ -325,8 +334,9 @@ function restClock() {
 }
 const minutes = (a, b) => Math.round((b - a) / 60000);
 // "so far" only mid-workout (sets left, last tick within the rest cutoff); otherwise the finished first-to-last-tick length
+// '' when a finished workout is under a minute (a single tick), so callers fall back to other text
 const workoutLen = (t, setsLeft) => setsLeft && Date.now() - t.t1 <= 600000
-  ? `${minutes(t.t0, Date.now())} min so far` : `${minutes(t.t0, t.t1)} min workout`;
+  ? `${minutes(t.t0, Date.now())} min so far` : minutes(t.t0, t.t1) >= 1 ? `${minutes(t.t0, t.t1)} min workout` : '';
 
 let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lowercase name of the open exercise page
 const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -395,7 +405,7 @@ function render() {
     $('tileStart').dataset.start = data.templates.indexOf(next);
   } else {
     $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
-      <span class="muted">${t.t0 ? workoutLen(t, setsDone < setsAll) : t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
+      <span class="muted">${(t.t0 && workoutLen(t, setsDone < setsAll)) || (t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet')}</span>`;
     $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
   }
   const ws = weekStreak(), wa = waterStreak(), mon = monday(today());
@@ -408,6 +418,22 @@ function render() {
   const bws = Object.keys(data.days).sort().filter(d => data.days[d].bw).map(d => ({ d, v: data.days[d].bw }));
   $('bwCard').classList.toggle('off', !bws.length);
   $('bwChart').innerHTML = bws.length ? chart('', bws, 'kg', 'Body weight', 'day') : '';
+  // last 12 weeks including this one, each point dated by its Monday; empty weeks are 0
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const d = addDays(monday(today()), (i - 11) * 7);
+    return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).reduce((a, e) => a + e.sets, 0), 0) };
+  });
+  $('setsCard').classList.toggle('off', weeks.every(w => !w.v));
+  $('setsChart').innerHTML = weeks.some(w => w.v) ? chart('', weeks, 'sets', 'Sets per week', 'week') : '';
+
+  // backup reminder; both dates are UI state in their own keys, outside data and backups
+  const lastBak = localStorage.getItem('easysport-last-backup'), snooze = localStorage.getItem('easysport-backup-snooze');
+  $('lastBackup').textContent = `Last backup: ${lastBak ? since(lastBak) : 'never'}`;
+  const from = [lastBak, snooze].filter(Boolean).sort().at(-1); // the later of the two
+  $('backupNag').hidden = from ? daysSince(from) < 30 : Object.values(data.days).filter(d => d.water || d.ex.length).length < 14;
+  $('backupNag').innerHTML = `💾 ${lastBak ? `No backup in ${daysSince(lastBak)} days.` : 'No backup yet.'}
+    <button type="button" class="link" data-go="settings" aria-label="Back up: open settings" style="color:var(--accent);min-height:44px">Back up</button>
+    <button id="backupSnooze" type="button" class="link" aria-label="Hide backup reminder for 30 days" style="min-width:44px;min-height:44px;text-align:center">×</button>`;
 
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
   $('calTitle').textContent = calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -481,6 +507,12 @@ function render() {
     const best = pts.reduce((a, p) => p.v > a.v ? p : a); // earliest day that reached the top value
     $('exTitle').textContent = open.name;
     $('exBest').textContent = byKg ? `🏆 ${best.v} kg · ${shortDate(best.d)}` : `Best: ${best.v} reps · ${shortDate(best.d)}`;
+    // stall: 5+ sessions (days) since the last record, firsts included; weighted ones get a lighter week at 90%, down to 2.5
+    // only for exercises that have improved before: a plank logged as 1 rep forever isn't "stalled"
+    const stall = pts.length - 1 - pts.findLastIndex(p => p.pr);
+    $('exStall').hidden = stall < 5 || pts.filter(p => p.pr).length < 2;
+    $('exStall').textContent = `No new best in ${stall} sessions.` +
+      (byKg ? ` A lighter week at ${Math.floor(pts.at(-1).v * 0.9 / 2.5) * 2.5} kg could help.` : '');
     $('exChartLabel').textContent = byKg ? 'Best weight per day' : 'Best reps per day (no weight logged)';
     $('exChart').innerHTML = chart(open.name, pts, unit);
     $('exRecent').innerHTML = mine.slice(0, 10).map(({ d, e }) =>
@@ -514,7 +546,7 @@ function render() {
   $('history').innerHTML = past.length ? past.slice(0, histShown).map(d => {
     const x = data.days[d];
     // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
-    const len = x.t0 && x.t1 > x.t0 && x.t1 - x.t0 < 4 * 36e5 ? ` <span class="muted">· ${minutes(x.t0, x.t1)} min</span>` : '';
+    const len = x.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` <span class="muted">· ${minutes(x.t0, x.t1)} min</span>` : '';
     return `<div class="day"><b>${new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'})}${len}</b>
       <span class="muted">💧 ${x.water} glasses</span>
       ${x.ex.map(e => `<div class="muted">${link(e)} — ${fmt(e)}${cup(e)}${
@@ -601,7 +633,10 @@ $('exportBtn').onclick = async () => {
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
   // iPhone home-screen apps handle blob downloads badly: use the Share sheet (Save to Files) when available
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); } catch {}
+    try {
+      await navigator.share({ files: [file] });
+      localStorage.setItem('easysport-last-backup', today()); render(); // only a finished share counts; cancel throws
+    } catch {}
     return;
   }
   const a = document.createElement('a');
@@ -609,6 +644,7 @@ $('exportBtn').onclick = async () => {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  localStorage.setItem('easysport-last-backup', today()); render(); // a download can't be cancelled from here, so it counts
 };
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const isNum = n => typeof n === 'number' && Number.isFinite(n);
@@ -692,6 +728,9 @@ document.addEventListener('click', e => {
   // every inner screen's ← Back returns to the tab it was opened from
   if (e.target.closest('[data-back]')) { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); }
 });
+$('backupNag').onclick = e => {
+  if (e.target.id === 'backupSnooze') { localStorage.setItem('easysport-backup-snooze', today()); render(); }
+};
 $('tilePlus').onclick = () => $('waterPlus').click(); // adds water without leaving home
 $('tileStart').onclick = () => startTemplate(data.templates[$('tileStart').dataset.start]);
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
