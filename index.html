@@ -106,6 +106,11 @@
   </div>
 </section>
 
+<section data-tab="today"><div class="row spread">
+  <label for="bw" style="font-size:16px;font-weight:600;color:var(--text)">Body weight</label>
+  <span class="row"><input id="bw" type="number" min="0" step="0.1" inputmode="decimal" placeholder="—" style="width:96px;text-align:center"> <span class="muted">kg</span></span>
+</div></section>
+
 <section data-tab="today">
   <h2>Log exercise</h2>
   <form id="exForm">
@@ -164,6 +169,11 @@
   <div id="cal" class="cal"></div>
 </section>
 
+<section id="bwCard" data-tab="history">
+  <h2>Body weight</h2>
+  <div id="bwChart"></div>
+</section>
+
 <section data-tab="history">
   <h2>History</h2>
   <div id="history"><p class="muted">Nothing logged yet.</p></div>
@@ -192,10 +202,14 @@ const KEY = 'easysport-v1';
 const data = JSON.parse(localStorage.getItem(KEY) || '{"goal":8,"days":{}}');
 data.templates ??= []; // added in batch 2; older saves don't have it
 data.weekGoal ??= 3; // added in batch 3
+// days saved before batch 7 get the goals in force now, so later goal changes don't rewrite their history
+const stampAll = () => { for (const d of Object.values(data.days)) { d.goal ??= data.goal; d.wg ??= data.weekGoal; } };
+stampAll();
 const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 // local date, not UTC, so "today" flips at the user's midnight
 const today = () => new Date().toLocaleDateString('en-CA');
-const day = (d = today()) => (data.days[d] ??= { water: 0, ex: [] });
+// new days remember the goals in force that day (goal: water, wg: weekly workouts)
+const day = (d = today()) => (data.days[d] ??= { water: 0, ex: [], goal: data.goal, wg: data.weekGoal });
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt = e => `${e.sets}×${e.reps}${e.kg ? ` @ ${e.kg} kg` : ''}`;
@@ -226,14 +240,15 @@ function resetForm() {
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
 const monday = d => addDays(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
 const workedOut = d => data.days[d]?.ex.length > 0;
-// shortcut: uses today's water goal for every past day because past goals aren't stored
-const waterHit = d => (data.days[d]?.water ?? 0) >= data.goal;
+// every day is stamped (see stampAll); the fallback only covers days that don't exist yet
+const waterHit = d => (data.days[d]?.water ?? 0) >= (data.days[d]?.goal ?? data.goal);
 const weekCount = mon => [0, 1, 2, 3, 4, 5, 6].filter(i => workedOut(addDays(mon, i))).length;
+const weekGoalOf = mon => [0, 1, 2, 3, 4, 5, 6].map(i => data.days[addDays(mon, i)]?.wg).filter(Boolean).at(-1) ?? data.weekGoal;
 // full weeks back from last week, plus this week once it already hit the goal
 const weekStreak = () => {
   const mon = monday(today());
-  let n = weekCount(mon) >= data.weekGoal ? 1 : 0;
-  for (let w = addDays(mon, -7); weekCount(w) >= data.weekGoal; w = addDays(w, -7)) n++;
+  let n = weekCount(mon) >= weekGoalOf(mon) ? 1 : 0;
+  for (let w = addDays(mon, -7); weekCount(w) >= weekGoalOf(w); w = addDays(w, -7)) n++;
   return n;
 };
 const waterStreak = () => {
@@ -254,15 +269,13 @@ function show(tab) {
 let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lowercase name of the open exercise page
 const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 // pts: [{d, v, pr}] oldest first; x follows real dates so gaps between sessions show
-function chart(name, pts, unit) {
+function chart(name, pts, unit, title = `${name} ${unit === 'kg' ? 'best weight' : 'best reps'}`, per = 'session') {
   const W = 300, L = 48, R = 292, T = 14, B = 118;
   const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
   const t0 = new Date(pts[0].d + 'T12:00'), span = new Date(pts.at(-1).d + 'T12:00') - t0;
   const x = p => span ? L + (R - L) * (new Date(p.d + 'T12:00') - t0) / span : (L + R) / 2;
   const y = v => hi > lo ? B - (B - T) * (v - lo) / (hi - lo) : (T + B) / 2;
-  const what = unit === 'kg' ? 'best weight' : 'best reps';
-  const label = pts.length === 1 ? `${name} ${what}, ${hi} ${unit}, 1 session`
-    : `${name} ${what}, ${lo} to ${hi} ${unit} over ${pts.length} sessions`;
+  const label = pts.length === 1 ? `${title}, ${hi} ${unit}, 1 ${per}` : `${title}, ${lo} to ${hi} ${unit} over ${pts.length} ${per}s`;
   return `<svg class="chart" viewBox="0 0 ${W} 140" role="img" aria-label="${esc(label)}">
     <polyline points="${pts.map(p => `${x(p)},${y(p.v)}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
     ${pts.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p.pr ? 6 : 4}" fill="${p.pr ? 'var(--green)' : 'var(--accent)'}"/>`).join('')}
@@ -302,6 +315,11 @@ function render() {
   $('weekCount').textContent = weekCount(monday(today()));
   $('weekGoal').value = data.weekGoal;
 
+  $('bw').value = t.bw ?? '';
+  const bws = Object.keys(data.days).sort().filter(d => data.days[d].bw).map(d => ({ d, v: data.days[d].bw }));
+  $('bwCard').classList.toggle('off', !bws.length);
+  $('bwChart').innerHTML = bws.length ? chart('', bws, 'kg', 'Body weight', 'day') : '';
+
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
   $('calTitle').textContent = calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   $('cal').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<span class="muted" aria-hidden="true">${w}</span>`).join('') +
@@ -323,7 +341,7 @@ function render() {
     localStorage.getItem('easysport-summary-seen') !== thisMon;
   $('summary').classList.toggle('off', !showSummary);
   if (showSummary) {
-    const n = weekCount(lastMon), g = data.weekGoal; // shortcut: today's weekly goal, past goals aren't stored
+    const n = weekCount(lastMon), g = weekGoalOf(lastMon);
     $('summaryList').innerHTML = [
       ['Workouts', `${n}/${g}${n >= g ? ' ✓' : ''}`],
       ['Total sets', lastEx.reduce((s, e) => s + e.sets, 0)],
@@ -398,10 +416,16 @@ function render() {
 
 $('waterPlus').onclick = () => { day().water++; save(); render(); };
 $('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
-$('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = g; save(); } render(); };
+// a goal change also moves today's stamp; past days keep theirs
+$('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = day().goal = g; save(); } render(); };
+$('bw').onchange = e => {
+  const v = parseFloat(e.target.value);
+  if (e.target.value === '') delete day().bw; else if (v > 0) day().bw = v;
+  save(); render();
+};
 // UI state, kept out of data and backups: the Monday of the week the summary was dismissed
 $('summaryOk').onclick = () => { localStorage.setItem('easysport-summary-seen', monday(today())); render(); };
-$('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = g; save(); } render(); };
+$('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = day().wg = g; save(); } render(); };
 $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); render(); };
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
 $('exForm').onsubmit = e => {
@@ -462,11 +486,14 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 // every field is checked: a bad name crashes render(), and sets/reps/kg/done go into innerHTML unescaped
 const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && isNum(e.reps) && isNum(e.kg) &&
   (e.done === undefined || isNum(e.done));
+const isWg = g => Number.isInteger(g) && g >= 1 && g <= 7;
+const isDay = d => isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry) &&
+  (d.goal === undefined || isNum(d.goal) && d.goal > 0) && (d.wg === undefined || isWg(d.wg)) && (d.bw === undefined || isNum(d.bw) && d.bw > 0);
 const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
-  Object.entries(x.days).every(([k, d]) => isDate(k) && isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.every(isEntry)) &&
+  Object.entries(x.days).every(([k, d]) => isDate(k) && isDay(d)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
     (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry))) &&
-  (x.weekGoal === undefined || Number.isInteger(x.weekGoal) && x.weekGoal >= 1 && x.weekGoal <= 7);
+  (x.weekGoal === undefined || isWg(x.weekGoal));
 $('importFile').onchange = async e => {
   const file = e.target.files[0];
   e.target.value = ''; // so the same file can be picked again
@@ -475,7 +502,7 @@ $('importFile').onchange = async e => {
   try { x = JSON.parse(await file.text()); } catch { x = null; }
   if (!validBackup(x)) return alert('That file is not an EasySport backup. Nothing was changed.');
   if (!confirm('This replaces all your current data. Continue?')) return;
-  data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? []; data.weekGoal = x.weekGoal ?? 3;
+  data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? []; data.weekGoal = x.weekGoal ?? 3; stampAll();
   save(); render();
 };
 $('todayList').onclick = e => {
