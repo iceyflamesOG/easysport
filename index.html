@@ -47,6 +47,7 @@
   li button.dot.on { background:var(--green); }
   li.done b, li.done .muted { color:var(--green); }
   .spread { justify-content:space-between; }
+  section.off { display:none; } /* dismissed summary; show() only toggles hidden, so it can't bring it back */
   .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:12px; text-align:center; font-size:14px; }
   .cal > * { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:50%; position:relative; }
   .cal .w { background:var(--accent); color:#0b1220; font-weight:600; }
@@ -67,6 +68,13 @@
 </head>
 <body>
 <h1>EasySport</h1>
+
+<section id="summary" data-tab="today" aria-label="Last week summary">
+  <div class="row spread"><h2 style="margin:0">Last week</h2>
+    <button id="summaryOk" type="button" class="ghost" aria-label="Got it, hide last week summary">×</button></div>
+  <ul id="summaryList"></ul>
+  <p id="summaryLine" class="muted" style="margin-bottom:0"></p>
+</section>
 
 <section data-tab="today">
   <div class="row spread"><b id="weekStreak"></b><b id="waterStreak"></b></div>
@@ -285,6 +293,24 @@ function render() {
     }).join('');
 
   const prs = records(), cup = e => prs.has(e) ? ' 🏆' : '';
+
+  // last week's summary, shown from Monday until dismissed; hidden when that week has nothing logged
+  const thisMon = monday(today()), lastMon = addDays(thisMon, -7);
+  const lastWeek = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(lastMon, i));
+  const lastEx = lastWeek.flatMap(d => data.days[d]?.ex ?? []);
+  const showSummary = (lastEx.length > 0 || lastWeek.some(d => data.days[d]?.water > 0)) &&
+    localStorage.getItem('easysport-summary-seen') !== thisMon;
+  $('summary').classList.toggle('off', !showSummary);
+  if (showSummary) {
+    const n = weekCount(lastMon), g = data.weekGoal; // shortcut: today's weekly goal, past goals aren't stored
+    $('summaryList').innerHTML = [
+      ['Workouts', `${n}/${g}${n >= g ? ' ✓' : ''}`],
+      ['Total sets', lastEx.reduce((s, e) => s + e.sets, 0)],
+      ['New records', lastEx.filter(e => prs.has(e)).length],
+      ['Water-goal days', `${lastWeek.filter(waterHit).length}/7`],
+    ].map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
+    $('summaryLine').textContent = n >= g ? 'Goal hit 🔥' : `${plural(g - n, 'more workout')} would have hit your goal.`;
+  }
   // every exercise once, newest first; the first spelling met is the most recent one
   const dates = Object.keys(data.days).sort().reverse(), seen = new Map();
   for (const d of dates) for (const e of data.days[d].ex.slice().reverse()) {
@@ -349,6 +375,8 @@ function render() {
 $('waterPlus').onclick = () => { day().water++; save(); render(); };
 $('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
 $('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = g; save(); } render(); };
+// UI state, kept out of data and backups: the Monday of the week the summary was dismissed
+$('summaryOk').onclick = () => { localStorage.setItem('easysport-summary-seen', monday(today())); render(); };
 $('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = g; save(); } render(); };
 $('calPrev').onclick = () => { calMonth.setMonth(calMonth.getMonth() - 1); render(); };
 $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); render(); };
