@@ -104,7 +104,10 @@
     <button id="tileWater" type="button" class="tile" data-go="water"></button>
     <button id="tilePlus" type="button" class="plus" aria-label="Add a glass of water">+1 glass</button>
   </div>
-  <button id="tileWorkout" type="button" class="tile" data-go="log"></button>
+  <div class="tilebox">
+    <button id="tileWorkout" type="button" class="tile" data-go="log"></button>
+    <button id="tileStart" type="button" class="plus" hidden>Start</button>
+  </div>
   <button id="tileStreak" type="button" class="tile" data-go="history"></button>
   <button id="tileRecord" type="button" class="tile"></button>
 </div>
@@ -323,10 +326,13 @@ function chart(name, pts, unit, title = `${name} ${unit === 'kg' ? 'best weight'
   </svg>${pts.length === 1 ? '<p class="muted">Log it again to see a trend.</p>' : ''}`;
 }
 
-function celebrate(text) {
+function toast(text) {
   $('toast').textContent = text;
-  clearTimeout(celebrate.t);
-  celebrate.t = setTimeout(() => $('toast').textContent = '', 2500);
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $('toast').textContent = '', 2500);
+}
+function celebrate(text) {
+  toast(text);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < 30; i++) {
     const c = document.createElement('div');
@@ -356,9 +362,20 @@ function render() {
         transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/></svg><b>${t.water}/${data.goal}</b>`;
   $('tileWater').setAttribute('aria-label', `Water, ${t.water} of ${data.goal} glasses. Open water`);
   const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
-  $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
-    <span class="muted">${t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
-  $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
+  // nothing logged yet today: offer the template done longest ago (never used counts as oldest, ties keep list order)
+  const next = t.ex.length ? null : data.templates.reduce((a, p) => !a || (p.lastUsed ?? '') < (a.lastUsed ?? '') ? p : a, null);
+  $('tileStart').hidden = !next;
+  if (next) {
+    $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>Next: ${esc(next.name)}</b>
+      <span class="muted">${next.lastUsed ? since(next.lastUsed) : 'never done'}</span>`;
+    $('tileWorkout').setAttribute('aria-label', `Workout, next up ${next.name}, ${ago(next.lastUsed)}. Open log`);
+    $('tileStart').setAttribute('aria-label', `Start ${next.name}`);
+    $('tileStart').dataset.start = data.templates.indexOf(next);
+  } else {
+    $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
+      <span class="muted">${t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet'}</span>`;
+    $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
+  }
   const ws = weekStreak(), wa = waterStreak(), mon = monday(today());
   const wk = [0, 1, 2, 3, 4, 5, 6].map(i => workedOut(addDays(mon, i)));
   $('tileStreak').innerHTML = `<span>🔥 Streak</span><b>${plural(ws, 'week')}</b>
@@ -512,22 +529,42 @@ $('exForm').onsubmit = e => {
   resetForm();
 };
 $('exCancel').onclick = resetForm;
-// same as last time: newest day first, last entry of that day wins; one step up if every set was ticked
-$('exName').oninput = () => {
-  const name = $('exName').value.trim().toLowerCase();
-  $('exHint').textContent = '';
-  if (editing) return;
+// same as last time: newest day first, last entry of that day wins; one step up if every set was ticked.
+// Returns {sets, reps, kg, up} with up '+2.5 kg', '+1 rep' or null, or null if the exercise was never logged.
+const suggest = name => {
+  const k = name.trim().toLowerCase();
   for (const d of Object.keys(data.days).sort().reverse()) {
-    const e = data.days[d].ex.findLast(e => e.name.toLowerCase() === name);
+    const e = data.days[d].ex.findLast(e => e.name.toLowerCase() === k);
     if (!e) continue;
     const all = (e.done || 0) >= e.sets;
-    $('exSets').value = e.sets;
-    $('exReps').value = all && !e.kg ? e.reps + 1 : e.reps;
-    $('exKg').value = all && e.kg ? e.kg + 2.5 : e.kg || '';
-    if (all) $('exHint').textContent = e.kg ? '+2.5 kg: you finished every set last time' : '+1 rep: you finished every set last time';
-    return;
+    return { sets: e.sets, reps: all && !e.kg ? e.reps + 1 : e.reps, kg: all && e.kg ? e.kg + 2.5 : e.kg,
+      up: all ? (e.kg ? '+2.5 kg' : '+1 rep') : null };
   }
+  return null;
 };
+$('exName').oninput = () => {
+  $('exHint').textContent = '';
+  if (editing) return;
+  const s = suggest($('exName').value);
+  if (!s) return;
+  $('exSets').value = s.sets; $('exReps').value = s.reps; $('exKg').value = s.kg || '';
+  if (s.up) $('exHint').textContent = `${s.up}: you finished every set last time`;
+};
+// adds the template's exercises that aren't in today's list yet, filled from last time; the template itself is unchanged
+function startTemplate(p) {
+  const t = day(), have = new Set(t.ex.map(e => e.name.toLowerCase()));
+  let added = 0, up = 0;
+  for (const x of p.ex) {
+    if (have.has(x.name.toLowerCase())) continue;
+    const s = suggest(x.name) ?? x;
+    t.ex.push(plain({ ...s, name: x.name }));
+    have.add(x.name.toLowerCase()); added++; if (s.up) up++;
+  }
+  p.lastUsed = today();
+  save(); render(); show('log');
+  if (up) toast(`${plural(up, 'exercise')} moved up`);
+  else if (!added) toast(`${p.name} is already in today's list`);
+}
 $('exForm').onclick = e => {
   const b = e.target.closest('[data-step]');
   if (!b) return;
@@ -614,7 +651,7 @@ $('tplList').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
   const p = data.templates[b.dataset.start ?? b.dataset.del];
-  if (b.dataset.start) { day().ex.push(...p.ex.map(plain)); p.lastUsed = today(); save(); render(); show('log'); }
+  if (b.dataset.start) startTemplate(p);
   else if (confirm(`Delete template "${p.name}"?`)) { data.templates.splice(b.dataset.del, 1); save(); render(); }
 };
 document.addEventListener('click', e => {
@@ -626,6 +663,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-back]')) { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); }
 });
 $('tilePlus').onclick = () => $('waterPlus').click(); // adds water without leaving home
+$('tileStart').onclick = () => startTemplate(data.templates[$('tileStart').dataset.start]);
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
 // refresh when the app comes back from the background (e.g. next morning)
 document.addEventListener('visibilitychange', () => document.hidden || render());
