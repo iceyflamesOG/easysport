@@ -58,9 +58,15 @@
   li > span:first-child, #exTitle { min-width:0; overflow-wrap:anywhere; }
   .chart { width:100%; height:auto; display:block; }
   .chart text { fill:var(--muted); font-size:11px; }
-  .toast { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:11; padding:12px 16px;
-           border-radius:12px; background:var(--green); color:#0b1220; font-weight:600; text-align:center; }
-  .toast:empty { display:none; }
+  /* the record toast and the undo bar stack above the tab bar instead of overlapping */
+  .snacks { position:fixed; left:16px; right:16px; bottom:calc(env(safe-area-inset-bottom) + 76px); z-index:11;
+            display:flex; flex-direction:column; gap:8px; }
+  .toast { padding:12px 16px; border-radius:12px; background:var(--green); color:#0b1220; font-weight:600; text-align:center; }
+  .undo { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 8px 8px 16px;
+          border-radius:12px; background:#374151; overflow-wrap:anywhere; }
+  .toast:empty, .undo:empty, #exHint:empty { display:none; }
+  .acts { display:flex; gap:12px; flex:none; }
+  .acts button { min-width:44px; min-height:44px; }
   .confetti { position:fixed; top:-12px; width:8px; height:12px; border-radius:2px; z-index:10; pointer-events:none;
               animation:fall 1.5s ease-in forwards; }
   @keyframes fall { to { transform:translate(var(--x), 100vh) rotate(540deg); opacity:0; } }
@@ -119,7 +125,11 @@
         <input id="exKg" type="number" min="0" step="0.5" inputmode="decimal" placeholder="—">
         <button type="button" class="ghost" data-for="exKg" data-step="2.5" aria-label="More weight">+</button></div></div>
     </div>
-    <button type="submit" style="width:100%">Add</button>
+    <p id="exHint" class="muted" style="margin:0 0 8px"></p>
+    <div class="row">
+      <button id="exSubmit" type="submit" style="flex:1">Add</button>
+      <button id="exCancel" type="button" class="ghost" hidden>Cancel</button>
+    </div>
   </form>
   <ul id="todayList"></ul>
 </section>
@@ -172,7 +182,10 @@
   <button type="button" data-show="workout">Workout</button>
   <button type="button" data-show="history">History</button>
 </nav>
-<div id="toast" class="toast" role="status"></div>
+<div class="snacks">
+  <div id="toast" class="toast" role="status"></div>
+  <div id="undo" class="undo" role="status"></div>
+</div>
 
 <script>
 const KEY = 'easysport-v1';
@@ -192,15 +205,22 @@ const ago = d => {
   const n = Math.round((new Date(today() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
   return 'last done ' + (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
 };
-// a record beats every earlier kg for that name (oldest day first, then order within the day)
+// a record beats every earlier entry for that name (oldest day first, then order within the day);
+// weighted entries compare kg, bodyweight entries (kg 0) compare reps, and the two groups never mix
 const records = () => {
   const best = {}, prs = new Set();
   for (const d of Object.keys(data.days).sort()) for (const e of data.days[d].ex) {
-    const k = e.name.toLowerCase();
-    if (e.kg > 0 && e.kg > (best[k] ?? 0)) { best[k] = e.kg; prs.add(e); }
+    const w = e.kg > 0, v = w ? e.kg : e.reps, k = e.name.toLowerCase() + (w ? '|kg' : '|bw');
+    if (v > 0 && v > (best[k] ?? 0)) { best[k] = v; prs.add(e); }
   }
   return prs;
 };
+let editing = null, undo = null; // the entry object being edited; the last deleted {e, i, d}
+function resetForm() {
+  editing = null;
+  $('exSubmit').textContent = 'Add'; $('exCancel').hidden = true;
+  $('exName').value = ''; $('exKg').value = ''; $('exHint').textContent = '';
+}
 
 // date maths on local YYYY-MM-DD strings; noon keeps daylight-saving shifts from changing the day
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
@@ -269,6 +289,7 @@ function celebrate(text) {
 
 function render() {
   const t = day();
+  if (editing && !t.ex.includes(editing)) resetForm(); // deleted, or the day changed under the edit
   const pct = Math.min(t.water / data.goal, 1);
   $('ringFill').style.strokeDashoffset = 314 * (1 - pct);
   $('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
@@ -330,8 +351,10 @@ function render() {
     const byKg = mine.some(({ e }) => e.kg > 0), unit = byKg ? 'kg' : 'reps';
     const pts = [];
     for (const { d, e } of mine.slice().reverse()) { // oldest first, one point per day holding its best value
+      if (byKg && !(e.kg > 0)) continue; // bodyweight sessions aren't 0 kg points on a weight chart
       const v = byKg ? e.kg : e.reps, p = pts.at(-1);
-      if (p?.d === d) { p.v = Math.max(p.v, v); p.pr ||= prs.has(e); } else pts.push({ d, v, pr: prs.has(e) });
+      const pr = prs.has(e) && (e.kg > 0) === byKg; // a bodyweight record isn't a record on a weight chart
+      if (p?.d === d) { p.v = Math.max(p.v, v); p.pr ||= pr; } else pts.push({ d, v, pr });
     }
     const best = pts.reduce((a, p) => p.v > a.v ? p : a); // earliest day that reached the top value
     $('exTitle').textContent = open.name;
@@ -349,7 +372,8 @@ function render() {
       `<button type="button" class="dot${k < done ? ' on' : ''}" data-i="${i}" data-d="${k + 1}" aria-label="Set ${k + 1} of ${n}" aria-pressed="${k < done}"></button>`).join('');
     return `<li${done >= n ? ' class="done"' : ''}><span><b>${link(e)}</b> <span class="muted">${fmt(e)}${cup(e)}</span>
      <span class="dots">${dots}</span></span>
-     <button data-i="${i}" aria-label="Delete">×</button></li>`;
+     <span class="acts"><button type="button" data-edit="${i}" aria-label="Edit ${esc(e.name)}">✎</button>
+     <button type="button" data-i="${i}" aria-label="Delete ${esc(e.name)}">×</button></span></li>`;
   }).join('');
 
   $('tplList').innerHTML = data.templates.map((p, i) =>
@@ -383,20 +407,33 @@ $('calNext').onclick = () => { calMonth.setMonth(calMonth.getMonth() + 1); rende
 $('exForm').onsubmit = e => {
   e.preventDefault();
   const x = { name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 };
-  const k = x.name.toLowerCase();
-  // no party for the very first weighted log of an exercise
-  const hadKg = Object.values(data.days).some(d => d.ex.some(o => o.kg > 0 && o.name.toLowerCase() === k));
+  if (editing) { // in place, so position and done survive; no celebration for edits
+    if (day().ex.includes(editing)) { Object.assign(editing, x); if (editing.done > editing.sets) editing.done = editing.sets; save(); }
+    resetForm(); render(); return;
+  }
+  const k = x.name.toLowerCase(), w = x.kg > 0;
+  // no party for the first log of an exercise in its group (weighted or bodyweight)
+  const had = Object.values(data.days).some(d => d.ex.some(o => (o.kg > 0) === w && o.name.toLowerCase() === k));
   day().ex.push(x);
   save(); render();
-  if (hadKg && records().has(x)) celebrate(`🏆 New record: ${x.name} ${x.kg} kg`);
-  $('exName').value = ''; $('exKg').value = '';
+  if (had && records().has(x)) celebrate(`🏆 New record: ${x.name} ${w ? x.kg + ' kg' : x.reps + ' reps'}`);
+  resetForm();
 };
-// same as last time: newest day first, last entry of that day wins
+$('exCancel').onclick = resetForm;
+// same as last time: newest day first, last entry of that day wins; one step up if every set was ticked
 $('exName').oninput = () => {
   const name = $('exName').value.trim().toLowerCase();
+  $('exHint').textContent = '';
+  if (editing) return;
   for (const d of Object.keys(data.days).sort().reverse()) {
     const e = data.days[d].ex.findLast(e => e.name.toLowerCase() === name);
-    if (e) { $('exSets').value = e.sets; $('exReps').value = e.reps; $('exKg').value = e.kg || ''; return; }
+    if (!e) continue;
+    const all = (e.done || 0) >= e.sets;
+    $('exSets').value = e.sets;
+    $('exReps').value = all && !e.kg ? e.reps + 1 : e.reps;
+    $('exKg').value = all && e.kg ? e.kg + 2.5 : e.kg || '';
+    if (all) $('exHint').textContent = e.kg ? '+2.5 kg: you finished every set last time' : '+1 rep: you finished every set last time';
+    return;
   }
 };
 $('exForm').onclick = e => {
@@ -442,12 +479,32 @@ $('importFile').onchange = async e => {
   save(); render();
 };
 $('todayList').onclick = e => {
+  const t = day(), ed = e.target.closest('button[data-edit]');
+  if (ed) {
+    editing = t.ex[ed.dataset.edit];
+    $('exName').value = editing.name; $('exSets').value = editing.sets; $('exReps').value = editing.reps; $('exKg').value = editing.kg || '';
+    $('exHint').textContent = ''; $('exSubmit').textContent = 'Save'; $('exCancel').hidden = false;
+    $('exForm').scrollIntoView({ block: 'center' });
+    return;
+  }
   const b = e.target.closest('button[data-i]');
   if (!b) return;
-  const t = day(), x = t.ex[b.dataset.i];
+  const i = +b.dataset.i, x = t.ex[i];
   // a dot fills up to itself; tapping a filled dot drops the count to just before it
   if (b.dataset.d) { const k = +b.dataset.d; x.done = k <= (x.done || 0) ? k - 1 : k; }
-  else t.ex.splice(b.dataset.i, 1);
+  else {
+    t.ex.splice(i, 1);
+    clearTimeout(undo?.t); // only the latest delete can be undone
+    undo = { e: x, i, d: today(), t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
+    $('undo').innerHTML = `<span>Deleted ${esc(x.name)}</span><button type="button">Undo</button>`;
+  }
+  save(); render();
+};
+$('undo').onclick = e => {
+  if (!e.target.closest('button') || !undo) return;
+  clearTimeout(undo.t);
+  day(undo.d).ex.splice(undo.i, 0, undo.e);
+  undo = null; $('undo').innerHTML = '';
   save(); render();
 };
 $('saveTpl').onclick = () => {
