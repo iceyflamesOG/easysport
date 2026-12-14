@@ -86,6 +86,10 @@
   .acts button { min-width:44px; min-height:44px; }
   .confetti { position:fixed; top:-12px; width:8px; height:12px; border-radius:2px; z-index:10; pointer-events:none;
               animation:fall 1.5s ease-in forwards; }
+  /* logging a past day: always on top so it's clear which day taps go to */
+  .editbar { position:sticky; top:env(safe-area-inset-top); z-index:5; display:flex; justify-content:space-between; align-items:center;
+             gap:8px; margin-bottom:16px; padding:6px 6px 6px 14px; border-radius:12px; background:var(--accent); color:#0b1220; font-weight:600; }
+  .editbar button { min-height:44px; background:#0b1220; color:var(--text); }
   @keyframes fall { to { transform:translate(var(--x), 100vh) rotate(540deg); opacity:0; } }
 </style>
 </head>
@@ -94,6 +98,7 @@
   <div><h1 style="margin:0">EasySport</h1><span id="todayDate" class="muted"></span></div>
   <button id="gear" type="button" class="ghost" data-go="settings" aria-label="Settings">⚙</button>
 </header>
+<div id="editBar" class="editbar" role="status" hidden><span id="editText"></span><button id="editDone" type="button">Done</button></div>
 
 <section id="summary" data-tab="today" aria-label="Last week summary">
   <div class="row spread"><h2 style="margin:0">Last week</h2>
@@ -119,7 +124,7 @@
 
 <section data-tab="water">
   <button type="button" class="ghost" data-back>← Back</button>
-  <h2 style="margin-top:16px">Water today</h2>
+  <h2 id="waterTitle" style="margin-top:16px">Water today</h2>
   <div class="water">
     <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
       <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="12" fill="none"/>
@@ -188,7 +193,12 @@
 
 <section data-tab="exercise">
   <button type="button" class="ghost" data-back>← Back</button>
-  <h2 id="exTitle" style="margin-top:16px"></h2>
+  <div class="row spread" style="margin-top:16px"><h2 id="exTitle" style="margin:0"></h2>
+    <button id="renameBtn" type="button" class="ghost" style="flex:none">Rename</button></div>
+  <form id="renameForm" class="row" style="margin-top:12px" hidden>
+    <input id="renameName" aria-label="New exercise name" autocomplete="off" maxlength="60">
+    <button type="submit" style="flex:none">Save</button>
+  </form>
   <p id="exBest"></p>
   <p id="exStall" class="muted" hidden></p>
   <p id="ex1rm" class="muted" hidden></p>
@@ -262,6 +272,9 @@ const save = () => localStorage.setItem(KEY, JSON.stringify(data));
 // local date, not UTC, so "today" flips at the user's midnight
 const today = () => new Date().toLocaleDateString('en-CA');
 // new days remember the goals in force that day (goal: water, wg: weekly workouts)
+// the day being logged: null is today. Never stored, so a reload always lands on today.
+let active = null;
+const cur = () => active ?? today();
 const day = (d = today()) => (data.days[d] ??= { water: 0, ex: [], goal: data.goal, wg: data.weekGoal });
 const $ = id => document.getElementById(id);
 const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -407,12 +420,15 @@ function celebrate(text) {
 }
 
 function render() {
-  const t = day();
+  const t = day(cur()), when = active ? 'on ' + shortDate(active) : 'today', goal = t.goal ?? data.goal;
   if (editing && !t.ex.includes(editing)) resetForm(); // deleted, or the day changed under the edit
-  const pct = Math.min(t.water / data.goal, 1);
+  $('editBar').hidden = !active;
+  if (active) $('editText').textContent = `Editing ${new Date(active + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+  $('waterTitle').textContent = `Water ${when}`;
+  const pct = Math.min(t.water / goal, 1);
   $('ringFill').style.strokeDashoffset = 314 * (1 - pct);
   $('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
-  $('ringText').textContent = `${t.water}/${data.goal}`;
+  $('ringText').textContent = `${t.water}/${goal}`;
   $('goal').value = data.goal;
 
   $('weekGoal').value = data.weekGoal;
@@ -422,8 +438,8 @@ function render() {
   $('tileWater').innerHTML = `<span>💧 Water</span><svg viewBox="0 0 120 120" width="52" height="52" aria-hidden="true">
       <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="14" fill="none"/>
       <circle cx="60" cy="60" r="50" stroke="${pct >= 1 ? 'var(--green)' : 'var(--accent)'}" stroke-width="14" fill="none" stroke-linecap="round"
-        transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/></svg><b>${t.water}/${data.goal}</b>`;
-  $('tileWater').setAttribute('aria-label', `Water, ${t.water} of ${data.goal} glasses. Open water`);
+        transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/></svg><b>${t.water}/${goal}</b>`;
+  $('tileWater').setAttribute('aria-label', `Water ${when}, ${t.water} of ${goal} glasses. Open water`);
   const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
   // nothing logged yet today: offer the template done longest ago (never used counts as oldest, ties keep list order)
   const next = t.ex.length ? null : data.templates.reduce((a, p) => !a || (p.lastUsed ?? '') < (a.lastUsed ?? '') ? p : a, null);
@@ -435,9 +451,9 @@ function render() {
     $('tileStart').setAttribute('aria-label', `Start ${next.name}`);
     $('tileStart').dataset.start = data.templates.indexOf(next);
   } else {
-    $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} today</b><span class="muted">${setsDone}/${setsAll} sets done</span>
+    $('tileWorkout').innerHTML = `<span>🏋 Workout</span><b>${t.ex.length} ${when}</b><span class="muted">${setsDone}/${setsAll} sets done</span>
       <span class="muted">${(t.t0 && workoutLen(t, setsDone < setsAll)) || (t.ex.length ? esc(t.ex.at(-1).name) : 'Nothing yet')}</span>`;
-    $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} today, ${setsDone} of ${setsAll} sets done. Open log`);
+    $('tileWorkout').setAttribute('aria-label', `Workout, ${plural(t.ex.length, 'exercise')} ${when}, ${setsDone} of ${setsAll} sets done. Open log`);
   }
   const ws = weekStreak(), wa = waterStreak(), mon = monday(today());
   const wk = [0, 1, 2, 3, 4, 5, 6].map(i => workedOut(addDays(mon, i)));
@@ -559,7 +575,7 @@ function render() {
   const want = new Set(t.ex.map(e => e.name.toLowerCase())), last = new Map();
   for (const d of dates) {
     if (!want.size) break;
-    if (d >= today()) continue;
+    if (d >= cur()) continue; // only days before the one being logged
     for (const e of data.days[d].ex.slice().reverse()) if (want.delete(e.name.toLowerCase())) last.set(e.name.toLowerCase(), e);
   }
   $('todayList').innerHTML = t.ex.map((e, i) => {
@@ -592,34 +608,35 @@ function render() {
   $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
   const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
-  $('dayInfo').innerHTML = !x || !x.water && !x.ex.length && !x.bw && !x.note ? '<p class="muted">Nothing logged this day.</p>' :
+  $('dayInfo').innerHTML = (!x || !x.water && !x.ex.length && !x.bw && !x.note ? '<p class="muted">Nothing logged this day.</p>' :
     `<p>💧 ${x.water}/${x.goal ?? data.goal} glasses${x.bw ? ` · ⚖️ ${x.bw} kg` : ''}</p>` +
     (x.ex.length ? `<p class="muted">🏋 ${plural(x.ex.length, 'exercise')}${len}</p><ul>${x.ex.map(e =>
       `<li><span><b>${link(e)}</b><br><span class="muted">${fmt(e)}${cup(e)}</span></span>
        <span class="muted">${e.done ? (e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`) : ''}</span></li>`).join('')}</ul>`
       : '<p class="muted">No workout.</p>') +
     // free text: always through esc()
-    (x.note ? `<p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</p>` : '');
+    (x.note ? `<p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</p>` : '')) +
+    (calDay < today() ? '<button id="editDay" type="button" class="ghost" style="width:100%;margin-top:12px">Edit this day</button>' : '');
   // never overwrite what's being typed
   if (document.activeElement !== $('note')) $('note').value = t.note ?? '';
   tickRest();
 }
 
-$('waterPlus').onclick = () => { day().water++; save(); render(); milestones(); };
+$('waterPlus').onclick = () => { day(cur()).water++; save(); render(); milestones(); };
 // saved on change and on blur (iOS can skip change when the app closes); no render, so a tap elsewhere isn't swallowed
 $('note').onchange = $('note').onblur = e => {
-  const v = e.target.value.trim(), t = day();
+  const v = e.target.value.trim(), t = day(cur());
   e.target.value = v;
   if (v === (t.note ?? '')) return;
   if (v) t.note = v; else delete t.note;
   save();
 };
-$('waterMinus').onclick = () => { const t = day(); t.water = Math.max(0, t.water - 1); save(); render(); };
+$('waterMinus').onclick = () => { const t = day(cur()); t.water = Math.max(0, t.water - 1); save(); render(); };
 // a goal change also moves today's stamp; past days keep theirs
 $('goal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.goal = day().goal = g; save(); } render(); };
 $('bw').onchange = e => {
   const v = parseFloat(e.target.value);
-  if (e.target.value === '') delete day().bw; else if (v > 0) day().bw = v;
+  if (e.target.value === '') delete day(cur()).bw; else if (v > 0) day(cur()).bw = v;
   save(); render();
 };
 // UI state, kept out of data and backups: the Monday of the week the summary was dismissed
@@ -632,13 +649,13 @@ $('exForm').onsubmit = e => {
   e.preventDefault();
   const x = { name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 };
   if (editing) { // in place, so position and done survive; no celebration for edits
-    if (day().ex.includes(editing)) { Object.assign(editing, x); if (editing.done > editing.sets) editing.done = editing.sets; save(); }
+    if (day(cur()).ex.includes(editing)) { Object.assign(editing, x); if (editing.done > editing.sets) editing.done = editing.sets; save(); }
     resetForm(); render(); return;
   }
   const k = x.name.toLowerCase(), w = x.kg > 0;
   // no party for the first log of an exercise in its group (weighted or bodyweight)
   const had = Object.values(data.days).some(d => d.ex.some(o => (o.kg > 0) === w && o.name.toLowerCase() === k));
-  day().ex.push(x);
+  day(cur()).ex.push(x);
   save(); render();
   if (had && records().has(x)) celebrate(`🏆 New record: ${x.name} ${w ? x.kg + ' kg' : x.reps + ' reps'}`);
   else milestones(); // a record's toast wins; a milestone then shows on the next action
@@ -651,7 +668,7 @@ $('exCancel').onclick = resetForm;
 const suggest = name => {
   const k = name.trim().toLowerCase();
   for (const d of Object.keys(data.days).sort().reverse()) {
-    const e = data.days[d].ex.findLast(e => e.name.toLowerCase() === k);
+    const e = d <= cur() && data.days[d].ex.findLast(e => e.name.toLowerCase() === k); // a past day learns only from before it
     if (!e) continue;
     const all = (e.done || 0) >= e.sets, hard = all && e.feel === 3, go = all && !hard;
     return { sets: e.sets, reps: go && !e.kg ? e.reps + 1 : e.reps, kg: go && e.kg ? e.kg + 2.5 : e.kg,
@@ -669,7 +686,7 @@ $('exName').oninput = () => {
 };
 // adds the template's exercises that aren't in today's list yet, filled from last time; the template itself is unchanged
 function startTemplate(p) {
-  const t = day(), have = new Set(t.ex.map(e => e.name.toLowerCase()));
+  const t = day(cur()), have = new Set(t.ex.map(e => e.name.toLowerCase()));
   let added = 0, up = 0;
   for (const x of p.ex) {
     if (have.has(x.name.toLowerCase())) continue;
@@ -677,7 +694,7 @@ function startTemplate(p) {
     t.ex.push(plain({ ...s, name: x.name }));
     have.add(x.name.toLowerCase()); added++; if (s.up) up++;
   }
-  p.lastUsed = today();
+  if (!(p.lastUsed > cur())) p.lastUsed = cur(); // filling in an old day doesn't make the template look older
   save(); render(); show('log');
   if (up) toast(`${plural(up, 'exercise')} moved up`);
   else if (!added) toast(`${p.name} is already in today's list`);
@@ -735,7 +752,7 @@ $('importFile').onchange = async e => {
   save(); render();
 };
 $('todayList').onclick = e => {
-  const t = day(), ed = e.target.closest('button[data-edit]');
+  const t = day(cur()), ed = e.target.closest('button[data-edit]');
   if (ed) {
     editing = t.ex[ed.dataset.edit];
     $('exName').value = editing.name; $('exSets').value = editing.sets; $('exReps').value = editing.reps; $('exKg').value = editing.kg || '';
@@ -751,13 +768,14 @@ $('todayList').onclick = e => {
   if (b.dataset.d) {
     const k = +b.dataset.d; up = k > (x.done || 0);
     x.done = up ? k : k - 1;
-    if (up) { const now = Date.now(); t.t0 ??= now; t.t1 = now; } // only ticks that add a set move the workout clock
+    // only ticks that add a set, live today, move the workout clock; filling in a past day doesn't
+    if (up && cur() === today()) { const now = Date.now(); t.t0 ??= now; t.t1 = now; }
   }
   else if (b.dataset.f) { const f = +b.dataset.f; if (x.feel === f) delete x.feel; else x.feel = f; } // tap the chosen one again to clear
   else {
     t.ex.splice(i, 1);
     clearTimeout(undo?.t); // only the latest delete can be undone
-    undo = { e: x, i, d: today(), t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
+    undo = { e: x, i, d: cur(), t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
     $('undo').innerHTML = `<span>Deleted ${esc(x.name)}</span><button type="button">Undo</button>`;
   }
   save(); render();
@@ -766,14 +784,34 @@ $('todayList').onclick = e => {
 $('undo').onclick = e => {
   if (!e.target.closest('button') || !undo) return;
   clearTimeout(undo.t);
-  day(undo.d).ex.splice(undo.i, 0, undo.e);
+  if (undo.rename) { Object.assign(data, undo.rename.before); exOpen = undo.rename.old; resetForm(); }
+  else day(undo.d).ex.splice(undo.i, 0, undo.e);
   undo = null; $('undo').innerHTML = '';
   save(); render();
 };
+$('renameBtn').onclick = () => { $('renameForm').hidden = false; $('renameName').value = $('exTitle').textContent; $('renameName').focus(); };
+// renames every entry with that name in every day and template; a name that already exists merges the two histories
+$('renameForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('renameName').value.trim(), old = exOpen, k = name.toLowerCase();
+  if (!name) return toast('The name can\'t be empty');
+  const all = [...Object.values(data.days).flatMap(d => d.ex), ...data.templates.flatMap(p => p.ex)];
+  if (k !== old && all.some(x => x.name.toLowerCase() === k) &&
+    !confirm(`"${name}" already exists. Both histories will be combined. Continue?`)) return;
+  const before = { days: structuredClone(data.days), templates: structuredClone(data.templates) };
+  for (const x of all) if (x.name.toLowerCase() === old) x.name = name;
+  exOpen = k; $('renameForm').hidden = true; resetForm();
+  save(); render();
+  clearTimeout(undo?.t); // the rename takes the undo bar; an older delete can't be undone after it
+  undo = { rename: { before, old }, t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
+  $('undo').innerHTML = `<span>Renamed to ${esc(name)}</span><button type="button">Undo</button>`;
+};
+$('editDone').onclick = () => { active = null; resetForm(); render(); };
+$('dayInfo').onclick = e => { if (e.target.id === 'editDay') { active = calDay; resetForm(); render(); show('log'); } };
 // an inline field, not prompt(): some in-app browsers don't support pop-ups
 $('tplForm').onsubmit = e => {
   e.preventDefault();
-  const ex = day().ex, name = $('tplName').value.trim();
+  const ex = day(cur()).ex, name = $('tplName').value.trim();
   if (!ex.length) return toast('Log some exercises today first, then save them as a template.');
   if (!name) return;
   data.templates.push({ name, ex: ex.map(plain) });
@@ -789,7 +827,7 @@ $('tplList').onclick = e => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ex]');
-  if (b && exKeys[b.dataset.ex]) { exOpen = exKeys[b.dataset.ex].k; render(); show('exercise'); }
+  if (b && exKeys[b.dataset.ex]) { exOpen = exKeys[b.dataset.ex].k; $('renameForm').hidden = true; render(); show('exercise'); }
   const go = e.target.closest('[data-go]');
   if (go) show(go.dataset.go);
   // every inner screen's ← Back returns to the tab it was opened from
@@ -800,7 +838,12 @@ $('backupNag').onclick = e => {
 };
 $('tilePlus').onclick = () => $('waterPlus').click(); // adds water without leaving home
 $('tileStart').onclick = () => startTemplate(data.templates[$('tileStart').dataset.start]);
-document.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-show]'); if (b) show(b.dataset.show); };
+document.querySelector('.tabs').onclick = e => {
+  const b = e.target.closest('[data-show]');
+  if (!b) return;
+  if (active) { active = null; resetForm(); render(); } // a bottom tab always goes back to today
+  show(b.dataset.show);
+};
 // refresh when the app comes back from the background (e.g. next morning)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); restClock(); });
 
