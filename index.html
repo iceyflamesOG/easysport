@@ -145,7 +145,7 @@
   li.done .exname { color:var(--green-text); }
   .cup { color:var(--accent-text); margin-left:4px; }
   .dots { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  li button.dot { width:38px; height:38px; min-height:0; padding:0; display:inline-flex; align-items:center; justify-content:center;
+  li button.dot { width:44px; height:44px; min-height:0; padding:0; display:inline-flex; align-items:center; justify-content:center;
                   border:2px solid var(--line); border-radius:50%; background:var(--raise); color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
   li button.dot.on { background:var(--green); border-color:var(--green); color:var(--on-accent); }
   .dot.pop { animation:pop .25s ease-out; }
@@ -157,7 +157,24 @@
   .donecard { margin-top:12px; padding:14px; border:1px solid var(--green); border-radius:12px; background:rgba(52, 199, 89, .08); }
   .donecard b { color:var(--green-text); }
   .donecard p { margin:4px 0 0; }
-  #rest { display:flex; align-items:center; gap:6px; margin-top:12px; color:var(--accent-text); font-weight:600; font-variant-numeric:tabular-nums; }
+  /* Log rows: the current exercise is open, the others are one-line buttons */
+  #todayList li { display:block; }
+  #todayList li, #todayList .dots { scroll-margin:72px 0 calc(env(safe-area-inset-bottom) + 144px); }
+  .exhead, li button.exhead { display:flex; width:100%; min-height:44px; justify-content:space-between; align-items:center; gap:12px; }
+  .exhead > :first-child { min-width:0; overflow-wrap:anywhere; }
+  .exhead > :last-child { flex:none; display:flex; align-items:center; gap:4px; }
+  .exhead .sub { font-weight:400; }
+  [aria-expanded="true"] .chev { transform:rotate(90deg); }
+  #todayList .stepper button { background:var(--card); border:1px solid var(--line); color:var(--text); }
+  #todayList .stepper b { text-align:center; font-size:17px; }
+  #todayList .acts { justify-content:flex-end; }
+  #editSlot { margin-top:12px; }
+  #editSlot #exSubmit { background:var(--accent); color:var(--on-accent); }
+  html { overflow-anchor:none; } /* redraw() keeps the tapped row still itself */
+  /* the rest clock docks above the tab bar, under any toast; the page gets room to scroll clear of it */
+  #rest { display:flex; justify-content:center; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--card);
+          color:var(--accent-text); font-weight:600; font-variant-numeric:tabular-nums; }
+  body.resting { padding-bottom:calc(env(safe-area-inset-bottom) + 152px); }
   .toast:empty, .undo:empty, #exHint:empty { display:none; }
 
   /* training, profile, year */
@@ -379,8 +396,15 @@
   <button id="yearShare" type="button" class="ghost btn-block" style="margin-top:12px"><i data-icon="share"></i>Share</button>
 </section>
 
+<div data-tab="log"><button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button></div>
+<section id="logCard" data-tab="log">
+  <p class="label"><i data-icon="dumbbell"></i><span id="logLabel"></span></p>
+  <ul id="todayList"></ul>
+  <div id="doneCard" class="donecard" role="status" hidden></div>
+</section>
 <section data-tab="log">
-  <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
+  <button id="addBtn" type="button" class="ghost btn-block" aria-expanded="false" aria-controls="addPanel"><i data-icon="plus"></i>Add exercise</button>
+  <div id="addPanel">
   <p class="label">Log exercise</p>
   <form id="exForm">
     <input id="exName" placeholder="Exercise (e.g. Squat)" list="exNames" required autocomplete="off">
@@ -406,12 +430,14 @@
       <button id="exCancel" type="button" class="ghost" hidden>Cancel</button>
     </div>
   </form>
+  <div id="addTpls">
+    <p class="label" style="margin-top:24px"><i data-icon="list"></i>Or start a template</p>
+    <ul id="logTpls"></ul>
+  </div>
+  </div>
 </section>
 <section data-tab="log">
-  <p id="rest" role="timer" aria-live="off" hidden></p>
-  <ul id="todayList"></ul>
-  <div id="doneCard" class="donecard" role="status" hidden></div>
-  <textarea id="note" maxlength="500" rows="2" placeholder="Note (how it went, pain, gym…)" aria-label="Workout note"></textarea>
+  <textarea id="note" style="margin-top:0" maxlength="500" rows="2" placeholder="Note (how it went, pain, gym…)" aria-label="Workout note"></textarea>
 </section>
 <section data-tab="log" aria-label="Cardio">
   <p class="label"><i data-icon="timer"></i>Cardio</p>
@@ -575,6 +601,7 @@
 <div class="snacks">
   <div id="toast" class="toast" role="status"></div>
   <div id="undo" class="undo" role="status"></div>
+  <p id="rest" role="timer" aria-live="off" hidden></p>
 </div>
 
 <script>
@@ -622,7 +649,7 @@ data.weekGoal ??= 3; // added in batch 3
 const pGoal = () => data.proteinGoal ?? 140; // added in batch 17; not written until the user sets it
 const stampAll = () => { for (const d of Object.values(data.days)) { d.goal ??= data.goal; d.wg ??= data.weekGoal; d.pg ??= pGoal(); } };
 stampAll();
-const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+const save = () => { syncStarted(); localStorage.setItem(KEY, JSON.stringify(data)); };
 // local date, not UTC, so "today" flips at the user's midnight
 const today = () => new Date().toLocaleDateString('en-CA');
 // new days remember the goals in force that day (goal: water, wg: weekly workouts)
@@ -665,8 +692,23 @@ const cardioText = c => {
   }
   return parts.join(' · ');
 };
-// a workout day: strength entries or cardio. Places that mean strength only (records, sets, kg, Iron Will) still use ex.
-const worked = x => !!x && (x.ex.length > 0 || x.cardio?.length > 0);
+// an entry counts once a set is ticked. done 0: planned, or unticked again. No done at all: saved by an older version, always counts.
+const lifted = e => e.done === undefined || e.done > 0;
+// a workout day: something lifted, or cardio. Places that ask "is anything here?" look at ex itself, so a plan doesn't vanish.
+const worked = x => !!x && (x.ex.some(lifted) || x.cardio?.length > 0);
+// A started template counts as done once one of its exercises is lifted that day. Starts wait in a UI key outside data and
+// backups, newest first, with the date the template had before, so unticking gives that date back.
+const started = () => JSON.parse(localStorage.getItem('easysport-started') || '[]');
+const startedTpl = s => data.templates[s.i]?.name === s.n ? data.templates[s.i] : data.templates.find(p => p.name === s.n);
+const shares = (p, x) => !!x && p.ex.some(a => x.ex.some(e => lifted(e) && e.name.toLowerCase() === a.name.toLowerCase()));
+function syncStarted() { // runs on every save
+  for (const s of started()) {
+    const p = startedTpl(s);
+    if (!p) continue;
+    if (shares(p, data.days[s.d])) { if (!(p.lastUsed > s.d)) p.lastUsed = s.d; } // an old day doesn't make the template look older
+    else if (p.lastUsed === s.d) { if (s.was) p.lastUsed = s.was; else delete p.lastUsed; }
+  }
+}
 const exTag = k => ({ m: data.exInfo?.[k]?.m ?? EX_DEFAULT[k]?.[0], eq: data.exInfo?.[k]?.eq ?? EX_DEFAULT[k]?.[1] });
 // plates per side, greedy, in hundredths of a kg so 1.25 adds up exactly
 const barKg = () => data.bar ?? 20;
@@ -690,13 +732,14 @@ const ago = d => d ? 'last done ' + since(d) : 'never done';
 const records = () => {
   const best = {}, prs = new Set();
   prs.firsts = new Set(); // first log in its group: a record, but nothing was beaten
-  for (const d of Object.keys(data.days).sort()) for (const e of data.days[d].ex) {
+  for (const d of Object.keys(data.days).sort()) for (const e of data.days[d].ex) if (lifted(e)) {
     const w = e.kg > 0, v = w ? e.kg : e.reps, k = e.name.toLowerCase() + (w ? '|kg' : '|bw');
     if (v > 0 && v > (best[k] ?? 0)) { if (!(k in best)) prs.firsts.add(e); best[k] = v; prs.add(e); }
   }
   return prs;
 };
 let editing = null, undo = null; // the entry object being edited; the last deleted {e, i, d}
+let openEx = null, addOpen = false; // on Log: the entry opened besides the current one; whether the add form is unfolded
 function resetForm() {
   editing = null;
   $('exSubmit').textContent = 'Add'; $('exCancel').hidden = true;
@@ -729,7 +772,8 @@ function milestones() {
   const seen = JSON.parse(localStorage.getItem('easysport-milestones') || '{}'), now = levels();
   const hit = Object.keys(now).filter(k => now[k] > (seen[k] ?? 0));
   if (!hit.length) return '';
-  localStorage.setItem('easysport-milestones', JSON.stringify({ ...seen, ...now }));
+  for (const k in now) seen[k] = Math.max(seen[k] ?? 0, now[k]); // never down, so untick and retick doesn't toast twice
+  localStorage.setItem('easysport-milestones', JSON.stringify(seen));
   const k = hit.reduce((a, b) => now[b] > now[a] ? b : a); // several at once: one toast, for the biggest number
   return `🎉 ${now[k].toLocaleString('en-US')} ${MILE_TEXT[k]}!`;
 }
@@ -756,6 +800,7 @@ function show(tab) {
   document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   // inner screens (water, log, settings, exercise) aren't remembered, so ← Back and a reload land on the last real tab
   if (TABS.includes(tab)) sessionStorage.setItem('easysport-tab', tab);
+  if (addOpen && tab !== 'log' && tab !== 'exercise') { addOpen = false; addUI(); }
   scrollTo(0, 0);
   restClock();
   if (['history', 'athlete', 'year'].includes(tab)) render(); // those screens are only drawn while shown; the note is saved without a render, so the day card catches up here
@@ -765,15 +810,36 @@ function show(tab) {
 function tickRest() {
   const t = data.days[today()], s = t?.t1 ? Math.max(0, Math.floor((Date.now() - t.t1) / 1000)) : -1;
   // shortcut: fixed 10 min cutoff after the last tick; make it a setting if anyone rests longer
-  const on = s >= 0 && s <= 600 && t.ex.some(e => (e.done || 0) < e.sets);
+  const on = onLog() && s >= 0 && s <= 600 && !!currentEx(t);
   $('rest').hidden = !on;
+  document.body.classList.toggle('resting', on);
+  wake(); // every second on Log, and after each render, screen change or return to the app
   if (on) $('rest').textContent = `Rest ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+const onLog = () => !$('logCard').hidden;
+// keep the screen on: only mid-workout today, on Log, visible, and tapped in the last 15 minutes
+let lock = null, lockBusy = false, lastTap = Date.now();
+const wantLock = () => {
+  const t = data.days[today()];
+  return !active && onLog() && !document.hidden && Date.now() - lastTap < 9e5 && !!t && t.ex.some(e => e.done > 0) && !!currentEx(t);
+};
+async function wake() {
+  if (lockBusy) return; // one request or release at a time, so there are never two locks; the loop catches changes made meanwhile
+  lockBusy = true;
+  try {
+    while (wantLock() !== !!lock) {
+      if (lock) { const l = lock; lock = null; await l.release(); }
+      else { const l = lock = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { if (lock === l) lock = null; }); }
+    }
+  } catch {} // not supported or refused (low battery): the screen just sleeps as usual
+  lockBusy = false;
+}
+document.addEventListener('pointerdown', () => { lastTap = Date.now(); wake(); });
 let restTimer = null;
 // ticks once a second only while the Log screen is on screen
 function restClock() {
   clearInterval(restTimer);
-  restTimer = !document.hidden && !$('rest').closest('section').hidden ? setInterval(tickRest, 1000) : null;
+  restTimer = !document.hidden && onLog() ? setInterval(tickRest, 1000) : null;
   tickRest();
 }
 const minutes = (a, b) => Math.round((b - a) / 60000);
@@ -802,7 +868,7 @@ function tally(prs, from = '0', to = '9999') {
     if (x.t0 && new Date(x.t0).getHours() < 7) n.early++;
     if (x.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5) n.mins += minutes(x.t0, x.t1); // the History length rule
     if (x.ex.length && x.ex.every(e => (e.done || 0) >= e.sets)) n.full++; // Iron Will: strength days only
-    for (const e of x.ex) {
+    for (const e of x.ex) if (lifted(e)) {
       const done = Math.min(e.done || 0, e.sets), l = n.lifts[e.name.toLowerCase()] ??= { name: e.name, s: 0 };
       n.sets += done;
       if (e.kg > 0) n.kg += done * e.reps * e.kg;
@@ -874,6 +940,16 @@ function rewards(text) {
     (got[0] && `🏅 Badge unlocked: ${got[0].name}`) || text || mile;
   if (msg) celebrate(msg);
 }
+// the record toast for an entry of the logged day, or ''. Shown ones are remembered in a UI key, so a retick stays quiet.
+function newRecord(x) {
+  const prs = records();
+  if (!prs.has(x) || prs.firsts.has(x)) return ''; // a first log isn't a beaten best
+  const v = x.kg > 0 ? `${x.kg} kg` : `${x.reps} reps`, id = `${cur()}|${x.name.toLowerCase()}|${v}`;
+  const shown = JSON.parse(localStorage.getItem('easysport-records') || '[]');
+  if (shown.includes(id)) return '';
+  localStorage.setItem('easysport-records', JSON.stringify([...shown, id].slice(-50)));
+  return `🏆 New record: ${x.name} ${v}`;
+}
 // Attributes: plain counts from the log, each shown with its formula. Windows never reach back before the first logged day.
 function attributes(st) {
   const has = x => x.water || worked(x) || x.protein, keys = Object.keys(data.days).filter(d => has(data.days[d])).sort(), out = [];
@@ -899,7 +975,7 @@ function attributes(st) {
   for (const d of keys) {
     const x = data.days[d], ago = nT - dn(d);
     for (const c of x.cardio ?? []) { cardio = true; if (ago >= 0 && ago < 28) min += c.min; }
-    for (const e of x.ex) if (e.kg > 0) {
+    for (const e of x.ex) if (e.kg > 0 && lifted(e)) {
       const l = lifts[e.name.toLowerCase()] ??= { s: 0, then: 0, now: 0 };
       l.name = e.name;
       if (l.last !== d) { l.last = d; l.s++; }
@@ -986,6 +1062,7 @@ $('themeSeg').onclick = e => {
 let yearShown = null;
 const yearsWithData = () => [...new Set(Object.keys(data.days).filter(d => worked(data.days[d]) || data.days[d].water).map(d => +d.slice(0, 4)))].sort((a, b) => a - b);
 
+let exFrom = null; // where the exercise page was opened from: {tab, y}
 let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lowercase name of the open exercise page
 const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 // pts: [{d, v, pr}] oldest first; x follows real dates so gaps between sessions show
@@ -1051,7 +1128,7 @@ function timeMachine(prs, st) {
     // 30-day windows ending on the date and on today, both ends included
     if (past && n > nD - 30) { if (worked(x)) c.tw++; if (waterHit(d)) c.tg++; }
     if (n > nT - 30 && n <= nT) { if (worked(x)) c.nw++; if (waterHit(d)) c.ng++; }
-    for (const e of x.ex) if (e.kg > 0) {
+    for (const e of x.ex) if (e.kg > 0 && lifted(e)) {
       const l = lifts[e.name.toLowerCase()] ??= { s: 0, now: 0 };
       if (l.last !== d) { l.last = d; l.s++; } // sessions, for "most logged"
       l.name = e.name; l.now = Math.max(l.now, e.kg); if (past) l.then = Math.max(l.then ?? 0, e.kg);
@@ -1135,8 +1212,9 @@ function render() {
   const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
   // nothing logged yet: offer the template done longest ago (never used counts as oldest, ties keep list order)
   const next = t.ex.length ? null : data.templates.reduce((a, p) => !a || (p.lastUsed ?? '') < (a.lastUsed ?? '') ? p : a, null);
-  const cx = t.ex.find(e => (e.done || 0) < e.sets); // the current exercise: the first with sets left
-  const from = data.templates.find(p => p.lastUsed === cur() && p.ex.some(x => t.ex.some(e => e.name.toLowerCase() === x.name.toLowerCase())));
+  const cx = currentEx(t); // the current exercise
+  const begun = started().filter(s => s.d === cur()).map(startedTpl); // a started template names the card before the first tick
+  const from = data.templates.find(p => (p.lastUsed === cur() || begun.includes(p)) && p.ex.some(x => t.ex.some(e => e.name.toLowerCase() === x.name.toLowerCase())));
   const wb = $('woBtn');
   delete wb.dataset.start; wb.className = 'btn-block';
   $('woLabel').textContent = `Workout ${when}`;
@@ -1183,7 +1261,7 @@ function render() {
   // last 12 weeks including this one, each point dated by its Monday; empty weeks are 0
   const weeks = Array.from({ length: 12 }, (_, i) => {
     const d = addDays(mon, (i - 11) * 7);
-    return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).reduce((a, e) => a + e.sets, 0), 0) };
+    return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).filter(lifted).reduce((a, e) => a + e.sets, 0), 0) };
   });
   $('setsCard').classList.toggle('off', weeks.every(w => !w.v));
   $('setsChart').innerHTML = weeks.some(w => w.v) ? chart('', weeks, 'sets', 'Sets per week', 'week') : '';
@@ -1227,7 +1305,7 @@ function render() {
       ? `<b class="tn" style="color:${a.v > 0 ? 'var(--green-text)' : 'var(--muted)'}">${a.v > 0 ? '+' : a.v < 0 ? '−' : '±'}${Math.abs(a.v)} % in 12 weeks</b>`
       : `<b class="tn">${a.v}</b>`}</div>${a.trend ? '' : `<div class="bar" aria-hidden="true"><i style="width:${a.v}%"></i></div>`}<p class="sub">${a.how}</p></div>`).join('');
     const top = {};
-    for (const x of Object.values(data.days)) for (const e of x.ex) if (e.kg > (top[e.name.toLowerCase()]?.kg ?? 0)) top[e.name.toLowerCase()] = { name: e.name, kg: e.kg };
+    for (const x of Object.values(data.days)) for (const e of x.ex) if (lifted(e) && e.kg > (top[e.name.toLowerCase()]?.kg ?? 0)) top[e.name.toLowerCase()] = { name: e.name, kg: e.kg };
     const bs = badges(st), order = b => (b.ok ? 0 : 10) + (b.ok ? RARE.indexOf(b.rarity) : 0); // unlocked rarest first, then locked in list order
     $('badgeWall').innerHTML = bs.map((b, i) => [b, i]).sort(([a, i], [b, j]) => order(a) - order(b) || i - j).map(([b]) =>
       `<div class="badge${b.ok ? '' : ' locked'}"><span class="em" aria-hidden="true">${b.emoji}</span>
@@ -1266,9 +1344,10 @@ function render() {
   const dates = Object.keys(data.days).sort().reverse(), seen = new Map();
   for (const d of dates) for (const e of data.days[d].ex.slice().reverse()) {
     const k = e.name.toLowerCase();
-    if (!seen.has(k)) seen.set(k, { k, name: e.name, last: d });
+    if (!seen.has(k)) seen.set(k, { k, name: e.name });
+    if (lifted(e)) seen.get(k).last ??= d; // no last: only ever planned
   }
-  exKeys = [...seen.values()];
+  exKeys = [...seen.values()].sort((a, b) => (b.last ?? '').localeCompare(a.last ?? ''));
   const idx = new Map(exKeys.map((x, i) => [x.k, i]));
   const link = e => `<button type="button" class="link" data-ex="${idx.get(e.name.toLowerCase())}">${esc(e.name)}</button>`;
 
@@ -1294,8 +1373,8 @@ function render() {
   // muscles: last trained (from each exercise's newest day) and sets ticked this week, primary muscle only; most overdue first
   const mus = {}, untagged = exKeys.filter(x => !exTag(x.k).m);
   const td = today(), weekDays = Object.keys(data.days).filter(d => d >= mon && d <= td); // hoisted: today() is slow
-  for (const x of exKeys) { const m = exTag(x.k).m; if (m) { mus[m] ??= { last: x.last, sets: 0 }; if (x.last > mus[m].last) mus[m].last = x.last; } }
-  for (const d of weekDays) for (const e of data.days[d].ex) { const m = exTag(e.name.toLowerCase()).m; if (m) mus[m].sets += Math.min(e.done || 0, e.sets); }
+  for (const x of exKeys) { const m = exTag(x.k).m; if (m && x.last) { mus[m] ??= { last: x.last, sets: 0 }; if (x.last > mus[m].last) mus[m].last = x.last; } }
+  for (const d of weekDays) for (const e of data.days[d].ex.filter(lifted)) { const m = exTag(e.name.toLowerCase()).m; if (m) mus[m].sets += Math.min(e.done || 0, e.sets); }
   const most = Math.max(1, ...Object.values(mus).map(v => v.sets));
   $('muscleList').innerHTML = Object.entries(mus).sort((a, b) => a[1].last.localeCompare(b[1].last)).map(([m, v]) =>
     `<li><span><b>${m[0].toUpperCase() + m.slice(1)}</b><br><span class="sub">last: ${since(v.last)}</span></span>
@@ -1307,7 +1386,7 @@ function render() {
 
   const open = exOpen && seen.get(exOpen);
   if (open) {
-    const mine = dates.flatMap(d => data.days[d].ex.filter(e => e.name.toLowerCase() === exOpen).slice().reverse().map(e => ({ d, e })));
+    const mine = dates.flatMap(d => data.days[d].ex.filter(e => lifted(e) && e.name.toLowerCase() === exOpen).reverse().map(e => ({ d, e })));
     const byKg = mine.some(({ e }) => e.kg > 0), unit = byKg ? 'kg' : 'reps';
     const pts = [];
     for (const { d, e } of mine.slice().reverse()) { // oldest first, one point per day holding its best value
@@ -1316,7 +1395,7 @@ function render() {
       const pr = prs.has(e) && (e.kg > 0) === byKg; // a bodyweight record isn't a record on a weight chart
       if (p?.d === d) { p.v = Math.max(p.v, v); p.pr ||= pr; } else pts.push({ d, v, pr });
     }
-    const best = pts.reduce((a, p) => p.v > a.v ? p : a); // earliest day that reached the top value
+    const best = pts.reduce((a, p) => p.v > a.v ? p : a, pts[0]); // earliest day that reached the top value; none if only planned
     $('exTitle').textContent = open.name;
     const tag = exTag(exOpen);
     $('exMuscle').value = tag.m ?? ''; $('exEquip').value = tag.eq ?? '';
@@ -1328,11 +1407,11 @@ function render() {
       (byKg ? ` A lighter week at ${Math.floor(pts.at(-1).v * 0.9 / 2.5) * 2.5} kg could help.` : '');
     // Epley estimate; above 12 reps it overshoots, so those sets don't count
     const orm = mine.reduce((a, { e }) => e.kg > 0 && e.reps >= 1 && e.reps <= 12 ? Math.max(a, e.kg * (1 + e.reps / 30)) : a, 0);
-    $('exStats').innerHTML = [[byKg ? 'Best' : 'Best reps', byKg ? `${best.v} kg` : best.v, shortDate(best.d)],
+    $('exStats').innerHTML = !best ? '' : [[byKg ? 'Best' : 'Best reps', byKg ? `${best.v} kg` : best.v, shortDate(best.d)],
       byKg && orm && ['Est. 1RM', `${Math.round(orm)} kg`, 'Epley'], ['Sessions', new Set(mine.map(m => m.d)).size, 'logged']]
       .filter(Boolean).map(([k, v, s]) => `<div class="statchip"><span class="sub">${k}</span><b>${v}</b><span class="sub">${s}</span></div>`).join('');
     $('exChartLabel').textContent = byKg ? 'Best weight per day' : 'Best reps per day (no weight logged)';
-    $('exChart').innerHTML = chart(open.name, pts, unit);
+    $('exChart').innerHTML = best ? chart(open.name, pts, unit) : '<p class="sub">No sets done yet.</p>';
     $('exRecent').innerHTML = mine.slice(0, 10).map(({ d, e }) =>
       `<li><span>${shortDate(d)}</span><span class="sub">${fmt(e)}${cup(e)}</span></li>`).join('');
   }
@@ -1342,27 +1421,43 @@ function render() {
   for (const d of dates) {
     if (!want.size) break;
     if (d >= cur()) continue; // only days before the one being logged
-    for (const e of data.days[d].ex.slice().reverse()) if (want.delete(e.name.toLowerCase())) last.set(e.name.toLowerCase(), e);
+    for (const e of data.days[d].ex.filter(lifted).reverse()) if (want.delete(e.name.toLowerCase())) last.set(e.name.toLowerCase(), e);
   }
   // versus last time: weight decides when either side has one, else reps; undefined with no earlier entry
   const vs = e => { const p = last.get(e.name.toLowerCase()); return p && (e.kg > 0 || p.kg > 0 ? e.kg - p.kg : e.reps - p.reps); };
+  const home = $('addTpls'), form = $('exForm');
+  if (form.nextElementSibling !== home) home.before(form); // an open edit sits in its row: take the form out before the rows are replaced
+  $('logCard').classList.toggle('off', !t.ex.length);
+  $('logLabel').textContent = `Workout ${when}`;
   $('todayList').innerHTML = t.ex.map((e, i) => {
     // shortcut: at most 30 dots so a huge set count can't flood the page; raise if anyone logs more
-    const n = Math.min(e.sets, 30), done = e.done || 0, p = last.get(e.name.toLowerCase());
+    const n = Math.min(e.sets, 30), done = e.done || 0, isCur = e === cx, open = isCur || e === openEx || e === editing;
+    const head = `<span><span class="exname">${esc(e.name)}${cup(e)}</span><span class="sub">${fmt(e)}</span></span>`;
+    const state = done >= n ? `<span class="okmark">${icon('check', 20)}<span class="sr">done</span></span>` : isCur ? `Set ${done + 1} of ${n}` : `${done}/${n}`;
+    const top = isCur ? `<div class="exhead">${head}<span class="sub">${state}</span></div>`
+      : `<button type="button" class="link exhead" data-open="${i}" aria-expanded="${open}">${head}<span class="sub">${state}${icon('chevR', 18).replace('class="ic"', 'class="ic chev"')}</span></button>`;
+    const li = body => `<li${done >= n ? ' class="done"' : ''}${isCur ? ' aria-current="step"' : ''}>${top}${body}</li>`;
+    if (!open) return li('');
+    if (e === editing) return li('<div id="editSlot"></div>');
+    const p = last.get(e.name.toLowerCase()), diff = vs(e), plate = plateHtml(e.name, e.kg);
     const dots = Array.from({ length: n }, (_, k) =>
       `<button type="button" class="dot${k < done ? ' on' : ''}${pop === `${i}-${k + 1}` ? ' pop' : ''}" data-i="${i}" data-d="${k + 1}"
         aria-label="Set ${k + 1} of ${n}" aria-pressed="${k < done}">${k < done ? icon('check', 18) : k + 1}</button>`).join('');
-    const diff = vs(e);
     const feel = done >= n ? `<span class="feel">${FEELS.map((f, j) =>
       `<button type="button" class="chip" data-i="${i}" data-f="${j + 1}" aria-pressed="${e.feel === j + 1}" aria-label="${f}, ${esc(e.name)}">${f}</button>`).join('')}</span>` : '';
-    return `<li${done >= n ? ' class="done"' : ''}><span style="flex:1"><span class="exname">${link(e)}${cup(e)}</span>
-     <span class="sub" style="display:block">${fmt(e)}</span>
-     ${p ? `<span class="sub" style="display:block">Last: ${fmt(p)}${diff > 0 ? ' ↑' : diff < 0 ? ' ↓' : ''}</span>` : ''}
-     ${e.kg > 0 && exTag(e.name.toLowerCase()).eq === 'barbell' ? `<span class="sub" style="display:block;font-size:12px">${plates(e.kg)}</span>` : ''}
-     <span class="dots">${dots}</span>${feel}</span>
-     <span class="acts"><button type="button" data-edit="${i}" aria-label="Edit ${esc(e.name)}">${icon('pencil', 18)}</button>
-     <button type="button" data-i="${i}" aria-label="Delete ${esc(e.name)}">${icon('x', 18)}</button></span></li>`;
+    const step = (k, by, label, val, less, more) => `<div class="stepper"><span class="sub">${label}</span>
+      <button type="button" data-i="${i}" data-k="${k}" data-by="${-by}" aria-label="${less}, now ${val}">${icon('minus')}</button><b class="tn">${val}</b>
+      <button type="button" data-i="${i}" data-k="${k}" data-by="${by}" aria-label="${more}, now ${val}">${icon('plus')}</button></div>`;
+    return li(`${p ? `<p class="sub">Last: ${fmt(p)}${diff > 0 ? ' ↑' : diff < 0 ? ' ↓' : ''}</p>` : ''}
+     <span class="dots">${dots}</span>${feel}
+     <div class="steppers">${step('kg', 2.5, 'kg', e.kg || '—', 'Less weight', 'More weight')}${step('reps', 1, 'Reps', e.reps, 'Fewer reps', 'More reps')}</div>
+     ${plate ? `<p class="sub">${plate}</p>` : ''}
+     <span class="acts"><button type="button" data-ex="${idx.get(e.name.toLowerCase())}" aria-label="History of ${esc(e.name)}">${icon('chart', 18)}</button>
+     <button type="button" data-edit="${i}" aria-label="Edit ${esc(e.name)}">${icon('pencil', 18)}</button>
+     <button type="button" data-i="${i}" aria-label="Delete ${esc(e.name)}">${icon('x', 18)}</button></span>`);
   }).join('');
+  $('editSlot')?.append(form);
+  addUI();
 
   // finish summary: shown while every set of the logged day is ticked, nothing stored
   const finished = setsAll > 0 && setsDone === setsAll;
@@ -1384,6 +1479,10 @@ function render() {
      <button type="button" data-del="${i}" aria-label="Delete template ${esc(p.name)}">${icon('x', 18)}</button></span></li>`).join('')
     || '<li class="sub">No templates yet.</li>';
 
+  home.hidden = !data.templates.length;
+  $('logTpls').innerHTML = data.templates.map((p, i) =>
+    `<li><span>${esc(p.name)}</span><button type="button" class="start btn-sm" data-start="${i}" aria-label="Start ${esc(p.name)}">Start</button></li>`).join('');
+
   const names = new Set(Object.values(data.days).flatMap(d => d.ex.map(e => e.name)));
   $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
 
@@ -1392,14 +1491,14 @@ function render() {
   $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
   const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
-  $('dayInfo').innerHTML = (!x || !x.water && !worked(x) && !x.bw && !x.meas && !x.note && !x.protein ? '<p class="sub">Nothing logged this day.</p>' :
+  $('dayInfo').innerHTML = (!x || !x.water && !x.ex.length && !worked(x) && !x.bw && !x.meas && !x.note && !x.protein ? '<p class="sub">Nothing logged this day.</p>' :
     `<p class="row" style="flex-wrap:wrap;gap:4px 12px"><span style="color:var(--water-text)">${icon('droplet', 16)}</span>${x.water}/${x.goal ?? data.goal} glasses${
       x.protein > 0 ? `<span><span style="color:var(--accent-text)">${icon('utensils', 16)}</span> ${x.protein}/${x.pg ?? pGoal()} g</span>` : ''}${
       x.bw ? `<span>${icon('scale', 16)} ${x.bw} kg</span>` : ''}</p>` +
     (x.meas ? `<p class="sub" style="margin-top:4px">${MEAS.filter(k => x.meas[k]).map(k => `${cap(k)} ${x.meas[k]}`).join(' · ')} cm</p>` : '') +
     (x.ex.length ? `<p class="sub" style="margin:8px 0">${icon('dumbbell', 16)} ${plural(x.ex.length, 'exercise')}${len}</p><ul>${x.ex.map(e =>
       `<li><span><b>${link(e)}</b>${cup(e)}<br><span class="sub">${fmt(e)}</span></span>
-       <span class="sub">${e.done ? (e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`) : ''}</span></li>`).join('')}</ul>`
+       <span class="sub">${e.done === undefined ? '' : e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`}</span></li>`).join('')}</ul>`
       : x.cardio ? '' : '<p class="sub" style="margin-top:8px">No workout.</p>') +
     (x.cardio ? `<p class="sub" style="margin:8px 0 0">${icon('timer', 16)} Cardio</p><ul>${x.cardio.map(c => `<li><span>${cardioText(c)}</span></li>`).join('')}</ul>` : '') +
     // free text: always through esc()
@@ -1471,27 +1570,51 @@ $('exForm').onsubmit = e => {
   const x = { name: $('exName').value.trim(), sets: +$('exSets').value, reps: +$('exReps').value, kg: +$('exKg').value || 0 };
   if (editing) { // in place, so position and done survive; no celebration for edits
     if (day(cur()).ex.includes(editing)) { Object.assign(editing, x); if (editing.done > editing.sets) editing.done = editing.sets; save(); }
-    resetForm(); render(); return;
+    closeEdit(); return;
   }
-  const k = x.name.toLowerCase(), w = x.kg > 0;
-  // no party for the first log of an exercise in its group (weighted or bodyweight)
-  const had = Object.values(data.days).some(d => d.ex.some(o => (o.kg > 0) === w && o.name.toLowerCase() === k));
+  x.done = newDone(x.sets);
   day(cur()).ex.push(x);
-  save(); render();
-  rewards(had && records().has(x) && `🏆 New record: ${x.name} ${w ? x.kg + ' kg' : x.reps + ' reps'}`);
-  resetForm();
+  openEx = x; addOpen = false;
+  save(); resetForm(); render();
+  rowOf(x).scrollIntoView({ block: 'nearest' });
+  if (lifted(x)) rewards(newRecord(x)); // today's rewards wait for the first tick
 };
-$('exCancel').onclick = resetForm;
+// today's entries start unticked; a past day is logged after the fact, so its sets count as done (and can be unticked)
+const newDone = sets => cur() < today() ? sets : 0;
+const rowOf = e => $('todayList').children[day(cur()).ex.indexOf(e)];
+// redraws with e's row staying where it is on screen, and puts the focus back on the button matching sel
+function redraw(e, sel) {
+  const top = rowOf(e)?.getBoundingClientRect().top;
+  render();
+  if (top !== undefined) scrollBy(0, rowOf(e).getBoundingClientRect().top - top);
+  $('todayList').querySelector(sel)?.focus({ preventScroll: true });
+}
+function closeEdit() {
+  const e = editing;
+  resetForm();
+  if (!e) return;
+  redraw(e, `[data-edit="${day(cur()).ex.indexOf(e)}"]`);
+  rowOf(e)?.scrollIntoView({ block: 'nearest' });
+}
+$('exCancel').onclick = closeEdit;
+// the add form and templates are folded away once the day has exercises
+function addUI() {
+  const has = day(cur()).ex.length > 0;
+  $('addBtn').hidden = !has; $('addBtn').setAttribute('aria-expanded', addOpen);
+  $('addPanel').hidden = has && !addOpen;
+  $('addPanel').style.marginTop = has ? '16px' : '';
+}
+$('addBtn').onclick = () => { addOpen = !addOpen; if (editing) closeEdit(); addUI(); };
 // same as last time: newest day first, last entry of that day wins; one step up if every set was ticked.
 // A Hard finish stays put. Returns {sets, reps, kg, up, why} with up '+2.5 kg', '+1 rep' or null and why the reason
 // it stayed put, or null if the exercise was never logged.
 const suggest = name => {
   const k = name.trim().toLowerCase();
   for (const d of Object.keys(data.days).sort().reverse()) {
-    const e = d <= cur() && data.days[d].ex.findLast(e => e.name.toLowerCase() === k); // a past day learns only from before it
+    const e = d <= cur() && data.days[d].ex.findLast(e => lifted(e) && e.name.toLowerCase() === k); // a past day learns only from before it
     if (!e) continue;
     // comeback: no workout at all in the 14 days before the logged day; lighter, and it overrides the step up and the Hard hold
-    const lastAny = d < cur() && Object.keys(data.days).filter(x => x < cur() && data.days[x].ex.length).sort().at(-1);
+    const lastAny = d < cur() && Object.keys(data.days).filter(x => x < cur() && data.days[x].ex.some(lifted)).sort().at(-1);
     if (lastAny && lastAny < addDays(cur(), -14)) {
       const gap = dn(cur()) - dn(lastAny) - 1, off = gap >= 21 ? plural(Math.floor(gap / 7), 'week') : `${gap} days`;
       return { sets: e.sets, reps: e.kg ? e.reps : Math.max(1, e.reps - 2), kg: e.kg && (Math.floor(e.kg * 0.9 / 2.5) * 2.5 || e.kg),
@@ -1516,16 +1639,18 @@ $('exName').oninput = () => {
 };
 // barbell exercises only: plates per side for the weight in the form, and an optional warm-up (shown, never logged)
 let warmOpen = false;
-function plateLine() {
-  const kg = +$('exKg').value || 0, on = kg > 0 && exTag($('exName').value.trim().toLowerCase()).eq === 'barbell';
-  $('plateLine').hidden = !on;
-  if (!on) return;
+const plateHtml = (name, kg) => {
+  if (!(kg > 0) || exTag(name.trim().toLowerCase()).eq !== 'barbell') return '';
   const warm = kg >= barKg() + 20, p = plates(kg);
-  $('plateLine').innerHTML = (p === 'Just the bar' ? `Just the bar (${barKg()} kg)` : `${p} (${barKg()} kg bar)`) +
-    (warm ? ` <button type="button" id="warmBtn" class="ghost" aria-expanded="${warmOpen}" style="padding:4px 12px;font-size:14px;min-height:44px">Warm-up</button>` +
+  return (p === 'Just the bar' ? `Just the bar (${barKg()} kg)` : `${p} (${barKg()} kg bar)`) +
+    (warm ? ` <button type="button" data-warm class="ghost" aria-expanded="${warmOpen}" style="padding:4px 12px;font-size:14px;min-height:44px">Warm-up</button>` +
       (warmOpen ? `<br>Warm-up: ${warmup(kg).map(([w, r]) => `${w}×${r}`).join(' · ')}` : '') : '');
+};
+function plateLine() {
+  $('plateLine').innerHTML = plateHtml($('exName').value, +$('exKg').value || 0);
+  $('plateLine').hidden = !$('plateLine').innerHTML;
 }
-$('plateLine').onclick = e => { if (e.target.id === 'warmBtn') { warmOpen = !warmOpen; plateLine(); } };
+$('plateLine').onclick = e => { if (e.target.matches('[data-warm]')) { warmOpen = !warmOpen; plateLine(); } };
 $('exKg').oninput = plateLine;
 $('exMuscle').innerHTML = '<option value="">—</option>' + MUSCLES.map(m => `<option value="${m}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('');
 $('exEquip').innerHTML = '<option value="">—</option>' + EQUIP.map(q => `<option value="${q}">${q[0].toUpperCase() + q.slice(1)}</option>`).join('');
@@ -1547,11 +1672,15 @@ function startTemplate(p) {
   for (const x of p.ex) {
     if (have.has(x.name.toLowerCase())) continue;
     const s = suggest(x.name) ?? x;
-    t.ex.push(plain({ ...s, name: x.name }));
+    t.ex.push({ ...plain({ ...s, name: x.name }), done: newDone(s.sets) });
     have.add(x.name.toLowerCase()); added++; if (s.up) up++;
   }
-  if (!(p.lastUsed > cur())) p.lastUsed = cur(); // filling in an old day doesn't make the template look older
+  const all = started(), i = data.templates.indexOf(p);
+  if (!all.some(s => s.d === cur() && s.n === p.name && s.i === i)) // a second Start must not overwrite the date from before the first
+    localStorage.setItem('easysport-started', JSON.stringify([{ d: cur(), i, n: p.name, was: p.lastUsed }, ...all].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 20)));
+  addOpen = false;
   save(); render(); show('log');
+  if (active && added) rewards(); // today's rewards wait for the first tick
   if (up) toast(`${plural(up, 'exercise')} moved up`);
   else if (!added) toast(`${p.name} is already in today's list`);
 }
@@ -1618,24 +1747,40 @@ $('importFile').onchange = async e => {
   if (!confirm('This replaces all your current data. Continue?')) return;
   data.goal = x.goal; data.days = x.days; data.templates = x.templates ?? []; data.weekGoal = x.weekGoal ?? 3;
   data.proteinGoal = x.proteinGoal; data.exInfo = x.exInfo; data.bar = x.bar; stampAll(); // undefined means the default
+  localStorage.removeItem('easysport-started'); // starts of the replaced data
   seedMiles(); seedRewards(); // imported totals count as celebrated, so the next tick doesn't toast old ones
   save(); render();
   localStorage.setItem('easysport-setup-done', today()); // a restore from the welcome screen ends it
   if (document.body.classList.contains('setup')) show('today');
 };
+const currentEx = t => t.ex.find(e => (e.done || 0) < e.sets); // the first with sets left
+$('logTpls').onclick = e => { const b = e.target.closest('[data-start]'); if (b) startTemplate(data.templates[b.dataset.start]); };
 $('todayList').onclick = e => {
+  if (!e.target.isConnected || e.target.closest('#exForm')) return; // the edit form inside a row has its own handlers (its Warm-up tap has already redrawn)
   const t = day(cur()), ed = e.target.closest('button[data-edit]');
   if (ed) {
     editing = t.ex[ed.dataset.edit];
     $('exName').value = editing.name; $('exSets').value = editing.sets; $('exReps').value = editing.reps; $('exKg').value = editing.kg || '';
     $('exHint').textContent = ''; $('exSubmit').textContent = 'Save'; $('exCancel').hidden = false;
-    plateLine();
-    $('exForm').scrollIntoView({ block: 'center' });
+    plateLine(); addOpen = false;
+    if (editing !== currentEx(t)) openEx = editing;
+    const x = editing;
+    redraw(x, '#exForm [data-step]'); // a stepper button, so no keyboard pops up
+    rowOf(x).scrollIntoView({ block: 'nearest' });
     return;
   }
+  const op = e.target.closest('button[data-open]');
+  if (op) {
+    const x = t.ex[op.dataset.open];
+    if (editing) resetForm(); // one open row besides the current one, so this closes an edit
+    openEx = openEx === x ? null : x;
+    return redraw(x, `[data-open="${op.dataset.open}"]`);
+  }
+  const wm = e.target.closest('[data-warm]');
+  if (wm) { warmOpen = !warmOpen; const i = [...$('todayList').children].indexOf(wm.closest('li')); return redraw(t.ex[i], `li:nth-child(${i + 1}) [data-warm]`); }
   const b = e.target.closest('button[data-i]');
   if (!b) return;
-  const i = +b.dataset.i, x = t.ex[i];
+  const i = +b.dataset.i, x = t.ex[i], was = x.done;
   let up = false;
   // a dot fills up to itself; tapping a filled dot drops the count to just before it
   if (b.dataset.d) {
@@ -1644,7 +1789,11 @@ $('todayList').onclick = e => {
     x.done = up ? k : k - 1;
     // only ticks that add a set, live today, move the workout clock; filling in a past day doesn't
     if (up && cur() === today()) { const now = Date.now(); t.t0 ??= now; t.t1 = now; }
+    if (!up && cur() === today() && !t.ex.some(e => e.done > 0)) { delete t.t0; delete t.t1; } // nothing ticked: the workout hasn't begun
+    if (up && x.done >= x.sets && !editing) openEx = x; // the next exercise becomes current; this one stays open for the feel buttons
   }
+  // weight and reps for this entry only; the toast for a record waits for the next tick
+  else if (b.dataset.by) { const k = b.dataset.k; x[k] = Math.max(k === 'kg' ? 0 : 1, Math.round((x[k] + +b.dataset.by) * 100) / 100); }
   else if (b.dataset.f) { const f = +b.dataset.f; if (x.feel === f) delete x.feel; else x.feel = f; } // tap the chosen one again to clear
   else {
     t.ex.splice(i, 1);
@@ -1652,8 +1801,10 @@ $('todayList').onclick = e => {
     undo = { e: x, i, d: cur(), t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
     $('undo').innerHTML = `<span>Deleted ${esc(x.name)}</span><button type="button">Undo</button>`;
   }
-  save(); render(); pop = null;
-  if (up) rewards();
+  save();
+  redraw(x, 'button' + Object.entries(b.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('')); pop = null;
+  if (up && x.done >= x.sets) $('todayList').querySelector('[aria-current] .dots')?.scrollIntoView({ block: 'nearest' }); // the next set to do, clear of the rest clock
+  if (up) rewards((was === 0 || cur() === today()) && newRecord(x)); // an old day's entry that already counted has no news
 };
 $('undo').onclick = e => {
   if (!e.target.closest('button') || !undo) return;
@@ -1689,7 +1840,7 @@ $('renameForm').onsubmit = e => {
   undo = { rename: { before, old }, t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
   $('undo').innerHTML = `<span>Renamed to ${esc(name)}</span><button type="button">Undo</button>`;
 };
-$('editDone').onclick = () => { active = null; resetForm(); render(); };
+$('editDone').onclick = () => { active = null; addOpen = false; resetForm(); render(); };
 $('dayInfo').onclick = e => { if (e.target.id === 'editDay') { active = calDay; resetForm(); render(); show('log'); } };
 // an inline field, not prompt(): some in-app browsers don't support pop-ups
 $('tplForm').onsubmit = e => {
@@ -1741,7 +1892,7 @@ $('progList').onclick = e => {
 
 // first run: only for a brand-new user (no data, no templates, key unset); the key is UI state, outside data and backups
 const needSetup = !localStorage.getItem('easysport-setup-done') && !data.templates.length &&
-  !Object.values(data.days).some(x => x.water || worked(x) || x.bw || x.meas || x.protein || x.note);
+  !Object.values(data.days).some(x => x.water || x.ex.length || worked(x) || x.bw || x.meas || x.protein || x.note);
 // compact here: template names only; the Training picker lists the exercises
 $('suProgs').innerHTML = PROGRAMMES.map(([name, ts], i) => `<label class="prog"><input type="radio" name="prog" value="${i}">
   <span><b>${name}</b><p class="sub">${ts.map(t => t[0]).join(' · ')}</p></span></label>`).join('') +
@@ -1768,11 +1919,18 @@ $('tplList').onclick = e => {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-ex]');
-  if (b && exKeys[b.dataset.ex]) { exOpen = exKeys[b.dataset.ex].k; $('renameForm').hidden = true; render(); show('exercise'); }
+  if (b && exKeys[b.dataset.ex]) {
+    exFrom = { tab: document.querySelector('[data-tab]:not([hidden])').dataset.tab, y: scrollY };
+    exOpen = exKeys[b.dataset.ex].k; $('renameForm').hidden = true; render(); show('exercise');
+  }
   const go = e.target.closest('[data-go]');
   if (go) show(go.dataset.go);
-  // every inner screen's ← Back returns to the tab it was opened from
-  if (e.target.closest('[data-back]')) { exOpen = null; show(sessionStorage.getItem('easysport-tab') || 'today'); }
+  // ← Back on the exercise page returns to the same spot it was opened from; other inner screens return to the last tab
+  if (e.target.closest('[data-back]')) {
+    const from = !$('exTitle').closest('[data-tab]').hidden && exFrom;
+    exOpen = null; show(from ? from.tab : sessionStorage.getItem('easysport-tab') || 'today');
+    if (from) scrollTo(0, from.y);
+  }
 });
 // protein: the logged day's total, never below 0
 const addProtein = g => { const t = day(cur()); t.protein = Math.max(0, (t.protein ?? 0) + g); save(); render(); if (g > 0) rewards(); };
