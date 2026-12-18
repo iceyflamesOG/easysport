@@ -44,6 +44,9 @@
   .dots { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
   li button.dot { width:28px; height:28px; padding:0; border-radius:50%; border:2px solid var(--green); }
   li button.dot.on { background:var(--green); }
+  .donecard { margin-top:12px; padding:12px; border:1px solid var(--green); border-radius:12px; }
+  .donecard b { color:var(--green); }
+  .donecard p { margin:4px 0 0; }
   .feel { display:flex; gap:6px; margin-top:8px; }
   li button.chip { min-height:44px; padding:0 12px; font-size:14px; border:1px solid #374151; border-radius:22px; color:var(--text); }
   li button.chip[aria-pressed="true"] { background:var(--green); border-color:var(--green); color:#0b1220; }
@@ -126,10 +129,11 @@
   <button type="button" class="ghost" data-back>← Back</button>
   <h2 id="waterTitle" style="margin-top:16px">Water today</h2>
   <div class="water">
-    <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
+    <svg id="ring" class="ring" viewBox="0 0 120 120" role="img" aria-label="Water progress">
       <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="12" fill="none"/>
       <circle id="ringFill" cx="60" cy="60" r="50" stroke="var(--accent)" stroke-width="12" fill="none"
               stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
+      <line id="paceTick" x1="60" y1="2" x2="60" y2="18" stroke="var(--text)" stroke-width="3" stroke-linecap="round" hidden/>
       <text id="ringText" x="60" y="67" text-anchor="middle">0/8</text>
     </svg>
     <div>
@@ -137,6 +141,7 @@
         <button id="waterMinus" class="ghost" aria-label="Remove a glass">−</button>
         <button id="waterPlus">+1 glass</button>
       </div>
+      <p id="pace" class="muted" style="margin:12px 0 0" hidden></p>
     </div>
   </div>
 </section>
@@ -174,6 +179,7 @@
   </form>
   <p id="rest" class="muted" role="timer" aria-live="off" style="margin:12px 0 0" hidden></p>
   <ul id="todayList"></ul>
+  <div id="doneCard" class="donecard" role="status" hidden></div>
   <textarea id="note" maxlength="500" rows="2" placeholder="Note (how it went, pain, gym…)" aria-label="Workout note"></textarea>
 </section>
 
@@ -429,6 +435,14 @@ function render() {
   $('ringFill').style.strokeDashoffset = 314 * (1 - pct);
   $('ringFill').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--accent)';
   $('ringText').textContent = `${t.water}/${goal}`;
+  // pace: the goal spread evenly over 08:00-21:00; only live today and while the goal isn't reached
+  const now = new Date(), pace = Math.floor(goal * Math.min(Math.max((now.getHours() * 60 + now.getMinutes() - 480) / 780, 0), 1));
+  const paced = !active && pace > 0 && t.water < goal, tick = `rotate(${pace / goal * 360} 60 60)`;
+  $('pace').hidden = !paced;
+  $('paceTick').toggleAttribute('hidden', !paced); // SVG elements have no .hidden property
+  $('paceTick').setAttribute('transform', tick);
+  $('pace').textContent = `Pace: ${pace} by now${t.water < pace ? ` · ${pace - t.water} behind` : ''}`;
+  $('ring').setAttribute('aria-label', `Water progress, ${t.water} of ${goal}${paced ? `, pace ${pace}` : ''}`);
   $('goal').value = data.goal;
 
   $('weekGoal').value = data.weekGoal;
@@ -438,7 +452,8 @@ function render() {
   $('tileWater').innerHTML = `<span>💧 Water</span><svg viewBox="0 0 120 120" width="52" height="52" aria-hidden="true">
       <circle cx="60" cy="60" r="50" stroke="#374151" stroke-width="14" fill="none"/>
       <circle cx="60" cy="60" r="50" stroke="${pct >= 1 ? 'var(--green)' : 'var(--accent)'}" stroke-width="14" fill="none" stroke-linecap="round"
-        transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/></svg><b>${t.water}/${goal}</b>`;
+        transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="${314 * (1 - pct)}"/>
+      ${paced ? `<line x1="60" y1="1" x2="60" y2="19" stroke="var(--text)" stroke-width="6" stroke-linecap="round" transform="${tick}"/>` : ''}</svg><b>${t.water}/${goal}</b>`;
   $('tileWater').setAttribute('aria-label', `Water ${when}, ${t.water} of ${goal} glasses. Open water`);
   const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
   // nothing logged yet today: offer the template done longest ago (never used counts as oldest, ties keep list order)
@@ -578,13 +593,14 @@ function render() {
     if (d >= cur()) continue; // only days before the one being logged
     for (const e of data.days[d].ex.slice().reverse()) if (want.delete(e.name.toLowerCase())) last.set(e.name.toLowerCase(), e);
   }
+  // versus last time: weight decides when either side has one, else reps; undefined with no earlier entry
+  const vs = e => { const p = last.get(e.name.toLowerCase()); return p && (e.kg > 0 || p.kg > 0 ? e.kg - p.kg : e.reps - p.reps); };
   $('todayList').innerHTML = t.ex.map((e, i) => {
     // shortcut: at most 30 dots so a huge set count can't flood the page; raise if anyone logs more
     const n = Math.min(e.sets, 30), done = e.done || 0, p = last.get(e.name.toLowerCase());
     const dots = Array.from({ length: n }, (_, k) =>
       `<button type="button" class="dot${k < done ? ' on' : ''}" data-i="${i}" data-d="${k + 1}" aria-label="Set ${k + 1} of ${n}" aria-pressed="${k < done}"></button>`).join('');
-    // weight decides when either side has one, else reps
-    const diff = p && (e.kg > 0 || p.kg > 0 ? e.kg - p.kg : e.reps - p.reps);
+    const diff = vs(e);
     const feel = done >= n ? `<span class="feel">${FEELS.map((f, j) =>
       `<button type="button" class="chip" data-i="${i}" data-f="${j + 1}" aria-pressed="${e.feel === j + 1}" aria-label="${f}, ${esc(e.name)}">${f}</button>`).join('')}</span>` : '';
     return `<li${done >= n ? ' class="done"' : ''}><span><b>${link(e)}</b> <span class="muted">${fmt(e)}${cup(e)}</span>
@@ -593,6 +609,20 @@ function render() {
      <span class="acts"><button type="button" data-edit="${i}" aria-label="Edit ${esc(e.name)}">✎</button>
      <button type="button" data-i="${i}" aria-label="Delete ${esc(e.name)}">×</button></span></li>`;
   }).join('');
+
+  // finish summary: shown while every set of the logged day is ticked, nothing stored
+  const finished = setsAll > 0 && setsDone === setsAll;
+  $('doneCard').hidden = !finished;
+  if (finished) {
+    const kg = t.ex.reduce((s, e) => e.kg > 0 ? s + Math.min(e.done || 0, e.sets) * e.reps * e.kg : s, 0);
+    const recs = t.ex.filter(e => prs.has(e) && !prs.firsts.has(e)).length; // a first log isn't a beaten best
+    const ds = t.ex.map(vs).filter(v => v !== undefined);
+    const cmp = [['up', ds.filter(v => v > 0)], ['same', ds.filter(v => v === 0)], ['down', ds.filter(v => v < 0)]]
+      .filter(([, l]) => l.length).map(([w, l]) => `${l.length} ${w}`).join(' · ');
+    $('doneCard').innerHTML = `<b>Workout done ✓</b><p class="muted">${[t.t0 && workoutLen(t, false), plural(setsAll, 'set'),
+      kg && `${kg.toLocaleString()} kg moved`, recs && plural(recs, 'record')].filter(Boolean).join(' · ')}</p>
+      ${cmp ? `<p class="muted">vs last time: ${cmp}</p>` : ''}`;
+  }
 
   $('tplList').innerHTML = data.templates.map((p, i) =>
     `<li><span><b>${esc(p.name)}</b><br><span class="muted">${p.ex.length} exercise${p.ex.length === 1 ? '' : 's'} · ${ago(p.lastUsed)}</span></span>
