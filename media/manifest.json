@@ -18,6 +18,41 @@
     "poster_bytes": 10154,
     "sha256": "17f221f74f89e31eb49b0c6653aaee406a822c11cb0af823d2a1b441b30bd59b",
     "review": "Awaiting review by a qualified coach or physiotherapist"
+   },
+   {
+    "view": "back",
+    "label": "Back",
+    "video": "bodyweight-squat-back.mp4",
+    "poster": "bodyweight-squat-back.webp",
+    "seconds": 3.33,
+    "bytes": 255909,
+    "poster_bytes": 10540,
+    "sha256": "638b8643abc19c7ea6771bb17d99a53b4799178dc1e64162bc9ba23ea9741ee0",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
+   }
+  ],
+  "bodyweight-calf-raise": [
+   {
+    "view": "back",
+    "label": "Back",
+    "video": "bodyweight-calf-raise-back.mp4",
+    "poster": "bodyweight-calf-raise-back.webp",
+    "seconds": 3.21,
+    "bytes": 180286,
+    "poster_bytes": 11156,
+    "sha256": "6898bc4e6af3465c93f5b2654a74dc9309f369e27f6c1b1edcc3b5da2eac0f84",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
+   },
+   {
+    "view": "side",
+    "label": "Side",
+    "video": "bodyweight-calf-raise-side.mp4",
+    "poster": "bodyweight-calf-raise-side.webp",
+    "seconds": 3.21,
+    "bytes": 132850,
+    "poster_bytes": 7880,
+    "sha256": "cb509e7a4e6d5112f2da3fd431a36619ee1114a9cca82e0882aebf9984bbf488",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
    }
   ],
   "seated-knee-extension": [
@@ -48,8 +83,13 @@
  "pictures": [
   "body-back.webp",
   "body-front.webp",
+  "hero-arms.webp",
+  "hero-core.webp",
+  "hero-full.webp",
   "hero-legs.webp",
+  "hero-posterior.webp",
   "hero-pull.webp",
-  "hero-push.webp"
+  "hero-push.webp",
+  "hero-shoulders.webp"
  ]
 }

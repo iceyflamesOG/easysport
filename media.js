@@ -9,6 +9,34 @@ const MEDIA = {
     "poster": "bodyweight-squat-front.webp",
     "seconds": 3.33,
     "bytes": 291411
+   },
+   {
+    "view": "back",
+    "label": "Back",
+    "video": "bodyweight-squat-back.mp4",
+    "poster": "bodyweight-squat-back.webp",
+    "seconds": 3.33,
+    "bytes": 255909
+   }
+  ]
+ },
+ "bodyweight-calf-raise": {
+  "views": [
+   {
+    "view": "back",
+    "label": "Back",
+    "video": "bodyweight-calf-raise-back.mp4",
+    "poster": "bodyweight-calf-raise-back.webp",
+    "seconds": 3.21,
+    "bytes": 180286
+   },
+   {
+    "view": "side",
+    "label": "Side",
+    "video": "bodyweight-calf-raise-side.mp4",
+    "poster": "bodyweight-calf-raise-side.webp",
+    "seconds": 3.21,
+    "bytes": 132850
    }
   ]
  },
@@ -33,4 +61,4 @@ const MEDIA = {
   ]
  }
 };
-const HEROES = ["legs", "pull", "push"]; // pictures for the workout card
+const HEROES = ["arms", "core", "full", "legs", "posterior", "pull", "push", "shoulders"]; // pictures for the workout card
