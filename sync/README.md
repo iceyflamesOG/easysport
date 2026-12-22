@@ -1,0 +1,2 @@
+# Opt-in cloud copy (not in use)
+`001_backup.sql` and its way back `001_backup.down.sql`, `client.js` for the device side, `test.sh` and `tests/sync.test.cjs` for the promises: only you can read your copy, a stale device never overwrites, a retry counts once, erase leaves nothing, a new device gets everything back. Export stays the file export in Settings and works without any account. Nothing has been provisioned.
