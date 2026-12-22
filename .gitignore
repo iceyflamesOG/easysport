@@ -1,1 +1,6 @@
 .claude/
+# personal data and keys never go into this public repo
+*backup*.json
+coach-*.json
+*.zip
+.env*
