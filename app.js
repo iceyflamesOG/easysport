@@ -756,7 +756,7 @@ function render() {
     hero('Today', 'Choose a workout', 'Start from a programme, browse the library, or just log what you do.', '', 'Choose a programme', [['lib', 'Library'], ['log', 'Quick log']]);
     heroDo = () => { show('workout'); $('progList').classList.remove('off'); $('progBtn').setAttribute('aria-expanded', true); $('progBtn').scrollIntoView(); };
   }
-  coachTip(t);
+  coachTip(t, next, todays && !next);
 
   // streak card
   $('tileStreak').innerHTML = `<span class="label"><span style="color:var(--accent-text);display:inline-flex">${icon('flame', 16)}</span>Streak</span>
@@ -1610,14 +1610,15 @@ $('tilePlus').onclick = () => quickAdd('water', GLASS);
 $('tileP20').onclick = () => quickAdd('protein', 20);
 let going = false; // one start per tap, also when tapped twice
 $('woBtn').onclick = () => { if (going) return; going = true; setTimeout(() => { going = false; }, 600); heroDo(); };
+const pickWorkout = () => openSheet(`${sheetHead('Choose a workout')}<ul>${data.templates.map((p, i) => choice('go', `<b>${esc(p.name)}</b><br><span class="sub">${plural(p.ex.length, 'exercise')} · ${ago(p.lastUsed)}</span>`, i)).join('')}</ul><button type="button" class="ghost btn-block" data-s="log" style="margin-top:8px">Quick log</button>`, {
+    go: b => { closeSheet(); startTemplate(data.templates[b.dataset.v]); }, log: () => { closeSheet(); show('log'); } });
 $('woCard').addEventListener('click', e => {
   const k = e.target.closest('[data-hero]')?.dataset.hero;
   if (k === 'see') heroSheet();
   if (k === 'lib') lib.open();
   if (k === 'log') show('log');
   if (k === 'week') toWeek();
-  if (k === 'other') openSheet(`${sheetHead('Choose a workout')}<ul>${data.templates.map((p, i) => choice('go', `<b>${esc(p.name)}</b><br><span class="sub">${plural(p.ex.length, 'exercise')} · ${ago(p.lastUsed)}</span>`, i)).join('')}</ul><button type="button" class="ghost btn-block" data-s="log" style="margin-top:8px">Quick log</button>`, {
-    go: b => { closeSheet(); startTemplate(data.templates[b.dataset.v]); }, log: () => { closeSheet(); show('log'); } });
+  if (k === 'other') pickWorkout();
 });
 const toWeek = () => { show('workout'); $('planCard').scrollIntoView({ block: 'start' }); };
 const heroSheet = () => openSheet(`${sheetHead(esc($('woTitle').textContent))}<ul>${heroEx.map((e, i) => `<li style="padding:4px 0"><button type="button" class="link row" data-s="ex" data-v="${i}" style="gap:12px">${lib.thumb(lib.entry(e.name.toLowerCase()))}<span style="min-width:0"><b>${esc(e.name)}</b><br><span class="sub">${e.sets} × ${e.lo ?? e.reps}${e.hi > (e.lo ?? e.reps) ? `–${e.hi}` : ''}</span></span></button></li>`).join('')}</ul>`, {
@@ -1807,7 +1808,7 @@ $('todayList').addEventListener('input', e => {
 $('todayList').addEventListener('focusin', e => { if (e.target.dataset.f && e.target.tagName === 'INPUT') e.target.select(); });
 
 // ---------- easy weeks and lighter days, on the workout card
-function coachTip(t) {
+function coachTip(t, next, resting) {
   const box = $('woTip'), td = today(), h = data.days[td]?.health ?? {}, E = data.easy ?? {};
   box.hidden = true;
   if (active) return;
@@ -1817,7 +1818,15 @@ function coachTip(t) {
   if (lightDay() === td) return say('Lighter session today: weights are about 10% lower.', ['normal', 'Train normally']);
   const past = Array.from({ length: 21 }, (_, i) => data.days[addDays(td, -i - 1)]?.health?.rhr).filter(Boolean).sort((a, b) => a - b), usual = past.length > 4 ? past[past.length >> 1] : 0;
   const low = [h.sleep < 6 && `${hm(h.sleep)} of sleep`, usual && h.rhr >= usual + 5 && `resting heart rate ${h.rhr - usual} above your usual`].filter(Boolean);
-  if (low.length && localStorage.getItem('easysport-fine') !== td) return say(`${cap(low.join(' and '))}. A session about 10% lighter still counts.`, ['light', 'Go lighter'], ['fine', 'I feel fine']);
+  const fine = localStorage.getItem('easysport-fine') === td;
+  if (resting) return; // a planned rest day needs no lighter session
+  if (low.length && !fine) return say(`${cap(low.join(' and '))}. A session about 10% lighter still counts.`, ['light', 'Go lighter'], ['fine', 'I feel fine']);
+  // the same muscles with six or more sets yesterday: say so, and leave the choice
+  const sets = L => { const n = {}; for (const e of L) { const m = exTag(e.name.toLowerCase()).m; if (m) n[m] = (n[m] ?? 0) + (e.done ?? e.sets); } return n; };
+  if (next && !fine) {
+    const was = sets(data.days[addDays(td, -1)]?.ex ?? []), now = sets(next.ex), tired = Object.keys(now).filter(m => now[m] >= 3 && was[m] >= 6);
+    if (tired.length) return say(`You did ${tired.map(m => `${was[m]} sets for ${m}`).join(' and ')} yesterday, and this workout trains ${tired.length > 1 ? 'them' : 'it'} again. Another day or workout gives more rest.`, ['fine', 'Keep it'], ...(data.templates.length > 1 ? [['other', 'Another workout']] : []));
+  }
   if (!E.every || E.snooze > td) return;
   const lifts = Object.keys(data.days).filter(d => data.days[d].ex.some(lifted)).sort(), from = E.at ? addDays(E.at, 7) : lifts[0];
   // only after regular training: at least one workout for every week of the block
@@ -1827,6 +1836,7 @@ function coachTip(t) {
 $('woTip').onclick = e => {
   const k = e.target.closest('[data-tip]')?.dataset.tip, td = today();
   if (!k) return;
+  if (k === 'other') return pickWorkout();
   if (k === 'light') localStorage.setItem('easysport-light', td);
   if (k === 'normal') localStorage.removeItem('easysport-light');
   if (k === 'normal' || k === 'fine') localStorage.setItem('easysport-fine', td);

@@ -1,5 +1,5 @@
 // Today, the week plan, onboarding, nutrition, effort and drop sets.
-const { serve, profile, idb, day, ok, run } = require('./helper.cjs'), { seeds } = require('./seeds.cjs');
+const { serve, profile, idb, day, ok, run } = require('./helper.cjs'), { seeds, ent, S } = require('./seeds.cjs');
 run(async b => {
   const s = await serve(), nav = (p, t) => p.click(`.tabs [data-show=${t}]`), pause = (p, n = 300) => p.waitForTimeout(n), txt = (p, q) => p.locator(q).textContent();
   const jobs = [];
@@ -70,6 +70,15 @@ run(async b => {
     ok(T('protein from foods and quick add are told apart'), /^11 g from foods \+ 90 g quick add = 101 g/.test(await txt(p, '#pSplit')), await txt(p, '#pSplit'));
     await p.click('#foodAdd'); ok(T('recent foods come first'), (await p.locator('#foodL li').first().textContent()).includes('recent')); await p.click('#sheet [data-s=close]');
     ok(T('no errors'), !c.errors.length, c.errors); await c.close();
+  })());
+  jobs.push((async () => {
+    const T = n => 'recovery: ' + n, seed = seeds.planned(); seed.days[day(-1)].ex = [ent('Bench press', S(6, 70, 8))]; const c = await profile(b, s.url, { seed }), p = await c.go();
+    ok(T('the same muscle yesterday is explained'), (await txt(p, '#woTip')).includes('6 sets for chest yesterday'), await txt(p, '#woTip'));
+    await p.click('#woTip [data-tip=other]'); ok(T('another workout is offered'), await p.locator('#sheet [data-s=go]').count() === 3); await p.click('#sheet [data-s=close]');
+    await p.click('#woTip [data-tip=fine]'); ok(T('and can be overruled'), await p.isHidden('#woTip')); ok(T('no errors'), !c.errors.length, c.errors); await c.close();
+    const low = seeds.planned(); low.days[day()].health = { sleep: 5 }; const c2 = await profile(b, s.url, { seed: low }), q = await c2.go(); ok(T('short sleep is explained with its number'), /5 ?h.* of sleep/i.test(await txt(q, '#woTip')), await txt(q, '#woTip')); await c2.close();
+    const rest = seeds.rest(); rest.days[day()].health = { sleep: 5 }; const c3 = await profile(b, s.url, { seed: rest }), u = await c3.go(); ok(T('not on a rest day'), await u.isHidden('#woTip')); await c3.close();
+    const c4 = await profile(b, s.url, { seed: seeds.planned() }), v = await c4.go(); ok(T('no reading, no tip'), await v.isHidden('#woTip')); await c4.close();
   })());
   const R = await Promise.allSettled(jobs); s.close(); for (const r of R) if (r.status === 'rejected') throw r.reason;
 });

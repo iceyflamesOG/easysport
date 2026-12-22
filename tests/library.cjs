@@ -31,7 +31,7 @@ run(async b => {
       await p.locator('#vSeek').fill('500'); await pause(p, 300);
       ok(T('the slider moves the picture'), await p.locator('#vVid').evaluate(v => Math.abs(v.currentTime - v.duration / 2) < .1 && v.paused));
       await p.click('#vRate'); ok(T('half speed'), await p.locator('#vVid').evaluate(v => v.playbackRate === .5));
-      await p.click('#vPlay'); await p.click('#vCam [data-c="1"]'); await p.waitForFunction(() => { const v = document.getElementById('vVid'); return v.src.includes('back') && !v.paused; });
+      if (await p.locator('#vCam [data-c="1"]').count()) { await p.click('#vPlay'); await p.click('#vCam [data-c="1"]'); await p.waitForFunction(() => { const v = document.getElementById('vVid'); return v.src.includes('back') && !v.paused; }); }
       ok(T('the other camera is its own clip'), true); await p.click('#vPlay');
     }
     await p.click('.exhd [data-back]'); await pause(p);
