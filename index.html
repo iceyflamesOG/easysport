@@ -2541,7 +2541,7 @@ function readWatch(text) {
 }
 function pasteSheet(why) {
   openSheet(`${sheetHead('Paste from the shortcut')}<p class="sub">${why}</p>
-    <textarea id="syncText" rows="7" aria-label="Text from the shortcut" placeholder="coach sync&#10;steps: 8421"></textarea>
+    <textarea id="syncText" rows="7" aria-label="Text from the shortcut" placeholder="Paste here"></textarea>
     <p id="syncErr" class="sub" style="margin-top:8px" role="status"></p><button type="button" class="btn-block" data-s="ok" style="margin-top:12px">Read it</button>`, {
     ok: () => { if (readWatch($('syncText').value)) closeSheet(); else $('syncErr').textContent = 'No health numbers found in that text.'; },
   });
@@ -2549,7 +2549,7 @@ function pasteSheet(why) {
 $('syncBtn').onclick = async () => {
   let text;
   try { text = await navigator.clipboard.readText(); } // iPhone shows its own small Paste button first
-  catch { return pasteSheet('EasySport could not read what you copied. Hold your finger in the box and choose Paste.'); }
+  catch { return pasteSheet('Nothing to read yet. Check that the shortcut ends with Copy to Clipboard and run it again. Then hold your finger in the box and choose Paste.'); }
   if (!readWatch(text)) pasteSheet('What you copied has no health numbers. Run the shortcut, then paste its text here.');
 };
 const SYNC_TEXT = 'coach sync\nday: [Current Date]\nsteps: [Steps]\nactive: [Active]\nresting: [Resting]\nrhr: [Heart]\nstages: [Sleep, Value]\nstarts: [Sleep, Start Date]\ntimes: [Sleep, Duration]';
