@@ -28,6 +28,9 @@
   * { box-sizing:border-box; touch-action:manipulation; }
   body { margin:0 auto; max-width:480px; font:16px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--text);
          padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 96px); -webkit-font-smoothing:antialiased; }
+  /* iPhone Home Screen app: on a page shorter than the screen, iOS measures the screen too short by the status bar and the
+     tab bar floats above a gap. A page always as tall as the whole screen avoids it. */
+  html { min-height:calc(100% + env(safe-area-inset-top)); }
   h2 { margin:0 0 12px; font-size:20px; font-weight:700; letter-spacing:-.01em; }
   p { margin:0; }
   svg.ic { flex:none; vertical-align:-3px; }
