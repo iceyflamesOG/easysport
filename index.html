@@ -38,11 +38,12 @@
   /* design system: 8/12/16/24 spacing, 16px cards, 12px inner elements, round chips */
   section, .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; }
   /* a card that is one row until tapped */
-  #bwCard summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:-8px 0; list-style:none; cursor:pointer; }
-  #bwCard summary::-webkit-details-marker { display:none; }
-  #bwCard summary .label { margin:0; flex:1; }
-  #bwCard summary .chev { margin:0; }
-  #bwCard details[open] .chev { transform:rotate(90deg); }
+  .fold summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:-8px 0; list-style:none; cursor:pointer; }
+  .fold summary::-webkit-details-marker { display:none; }
+  .fold summary .label { margin:0; flex:1; }
+  .fold summary .chev { margin:0; }
+  .fold details[open] > summary .chev { transform:rotate(90deg); }
+  #meals > .row:first-child { margin-top:4px !important; }
   .label { margin:0 0 12px; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; text-transform:uppercase;
            letter-spacing:.06em; color:var(--muted); }
   .stat { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.1; }
@@ -385,14 +386,21 @@
 </section>
 
 <section data-tab="food">
-  <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
   <h2 id="proteinTitle">Food today</h2>
   <p><span id="kcalNum" class="stat"></span> <span id="kcalOf" class="sub"></span></p>
   <div id="kcalBar" class="bar" style="margin-top:10px"><i></i></div>
   <div id="macros" class="macros"></div>
   <button id="foodAdd" type="button" class="btn-block" style="margin-top:16px"><i data-icon="plus"></i>Add food</button>
+  <button id="foodCopy" type="button" class="ghost btn-block" style="margin-top:8px" hidden>Copy the day before</button>
+</section>
+<section data-tab="food">
+  <div class="row spread"><p class="label" style="margin:0"><i data-icon="utensils"></i>My meals</p><button id="mealNew" type="button" class="ghost btn-sm">New meal</button></div>
+  <ul id="myMeals" style="margin-top:4px"></ul>
+  <button id="mealsAll" type="button" class="link sub" style="min-height:44px" hidden></button>
+</section>
+<section id="eatenCard" data-tab="food">
+  <p class="label" style="margin:0">Eaten</p>
   <div id="meals"></div>
-  <button id="foodCopy" type="button" class="ghost btn-block" style="margin-top:12px" hidden>Copy the day before</button>
 </section>
 <section data-tab="food">
   <p class="label">Protein</p>
@@ -415,6 +423,11 @@
   </form>
   <p class="sub" style="margin-top:8px">Quick add, for days you don't log each food. It counts on top of the foods above.</p>
 </section>
+<section class="fold" data-tab="food"><details>
+  <summary><span class="label">My foods</span><b id="myFoodsN"></b><i data-icon="chevR" class="chev"></i></summary>
+  <ul id="myFoods" style="margin-top:12px"></ul>
+  <button id="foodNew" type="button" class="ghost btn-block" style="margin-top:12px">Add your own food</button>
+</details></section>
 
 <section data-tab="recovery">
   <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
@@ -613,7 +626,7 @@
   <div id="dayInfo"></div>
 </section>
 
-<section id="bwCard" data-tab="history"><details>
+<section id="bwCard" class="fold" data-tab="history"><details>
   <summary><span id="bwLabel" class="label"></span><b id="bwNow"></b><i data-icon="chevR" class="chev"></i></summary>
   <div class="row spread" style="margin-top:12px">
     <label for="bw" class="set">Weight</label>
@@ -722,6 +735,7 @@
 <nav class="tabs">
   <button type="button" data-show="today"><i data-icon="home" data-size="22"></i>Today</button>
   <button type="button" data-show="workout"><i data-icon="dumbbell" data-size="22"></i>Training</button>
+  <button type="button" data-show="food"><i data-icon="utensils" data-size="22"></i>Food</button>
   <button type="button" data-show="history"><i data-icon="chart" data-size="22"></i>Progress</button>
   <button type="button" data-show="athlete"><i data-icon="user" data-size="22"></i>Profile</button>
 </nav>
@@ -950,7 +964,7 @@ let calMonth = new Date(); calMonth.setDate(1);
 let calDay = today(); // the calendar day shown in the card under it
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-const TABS = ['today', 'workout', 'history', 'athlete'];
+const TABS = ['today', 'workout', 'food', 'history', 'athlete'];
 function show(tab) {
   document.querySelectorAll('[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
   document.body.classList.toggle('setup', tab === 'setup'); // the welcome screen has no header or tabs
@@ -2427,25 +2441,105 @@ function renderFood(t) {
       <button type="button" class="link sub" data-keep="${m}" style="min-height:44px">Save as meal</button></div><ul>${L.map(f =>
       `<li><button type="button" class="link" data-food="${F.indexOf(f)}" style="flex:1;min-height:44px;color:var(--text)"><b>${esc(f.n)}</b><br><span class="sub">${int(f.g)} g · ${int(f.p)} g protein</span></button><span class="sub">${int(f.k)}</span></li>`).join('')}</ul>` : '';
   }).join('');
+  $('eatenCard').classList.toggle('off', !F.length);
+  const L = data.foods?.meals ?? [], mine = data.foods?.list ?? [];
+  $('myMeals').innerHTML = L.slice(0, allMeals ? L.length : 5).map((m, i) => `<li><button type="button" class="link" data-meal="${i}" style="flex:1;min-height:44px;color:var(--text)"><b>${esc(m.n)}</b><br><span class="sub">${mealLine(m.L)}</span></button><i class="chev">${icon('chevR')}</i></li>`).join('') ||
+    '<li class="sub">Save what you eat often, then add it with a tap.</li>';
+  $('mealsAll').hidden = L.length <= 5; $('mealsAll').textContent = allMeals ? 'Show fewer' : `Show all ${L.length}`;
+  $('myFoodsN').textContent = mine.length;
+  $('myFoods').innerHTML = mine.map((f, i) => `<li><button type="button" class="link" data-mine="${i}" style="flex:1;min-height:44px;color:var(--text)"><b>${esc(f.n)}</b><br><span class="sub">${int(f.k)} kcal · ${f.p} g protein per 100 g</span></button><i class="chev">${icon('chevR')}</i></li>`).join('');
   $('foodCopy').hidden = F.length > 0 || !data.days[addDays(cur(), -1)]?.food?.length;
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const mealNow = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h >= 18 ? 'dinner' : 'snacks'; };
 const foodDone = text => { closeSheet(); save(); render(); rewards(); if (text && !$('toast').textContent) toast(text); };
 const addFoods = (L, m) => (day(cur()).food ??= []).push(...L.map(f => ({ id: uid(), n: f.n, g: f.g, k: f.k, p: f.p, c: f.c, f: f.f, m })));
-function foodSheet() {
+const scaleFood = (f, g) => { const r = v => Math.round(v * g / 10) / 10; return { n: f.n, g, k: r(f.k), p: r(f.p), c: r(f.c), f: r(f.f) }; };
+const per100 = f => { const q = 100 / (f.g || 100); return { n: f.n, k: f.k * q, p: f.p * q, c: f.c * q, f: f.f * q }; };
+const sumOf = (L, k) => L.reduce((a, f) => a + f[k], 0);
+const mealLine = L => `${int(sumOf(L, 'k'))} kcal · ${int(sumOf(L, 'p'))} g protein`;
+let allMeals = false, mealDraft = null; // the draft keeps an unsaved new meal if the sheet is closed by accident
+// then: what to do with the chosen food (values per 100 g)
+function foodSheet(then = gramSheet, title = 'Add food') {
   let q = '';
-  const mine = data.foods?.list ?? [], all = [...mine, ...FOODS], meals = data.foods?.meals ?? [];
+  const mine = data.foods?.list ?? [], all = [...mine, ...FOODS], meals = then === gramSheet ? data.foods?.meals ?? [] : [];
   const list = () => all.filter(f => f.n.toLowerCase().includes(q.toLowerCase())).slice(0, 40).map(f =>
     choice('pick', `<b>${esc(f.n)}</b>${mine.includes(f) ? ' <span class="sub">yours</span>' : ''}<br><span class="sub">${int(f.k)} kcal · ${f.p} g protein per 100 g</span>`, all.indexOf(f))).join('') || '<li class="sub">Not in the list. Add it as your own food.</li>';
-  openSheet(`${sheetHead('Add food')}<input id="foodQ" type="search" placeholder="Search foods" aria-label="Search foods">
+  openSheet(`${sheetHead(title)}<input id="foodQ" type="search" placeholder="Search foods" aria-label="Search foods">
     ${meals.length ? `<div class="chips scroll">${meals.map((m, i) => `<button type="button" class="chip" data-s="meal" data-v="${i}">${esc(m.n)}</button>`).join('')}</div>` : ''}
     <button type="button" class="ghost btn-block" data-s="own" style="margin:12px 0">Add your own food</button><ul id="foodL">${list()}</ul>`, {
-    pick: b => gramSheet(all[b.dataset.v]),
-    meal: b => { addFoods(meals[b.dataset.v].L, mealNow()); foodDone('Meal added'); },
-    own: ownFood,
+    pick: b => then(all[b.dataset.v]),
+    meal: b => mealSheet(meals[b.dataset.v]),
+    own: () => ownFood(then),
   });
+  $('sheet').scrollTop = 0;
   $('foodQ').oninput = e => { q = e.target.value; $('foodL').innerHTML = list(); };
+}
+// add a saved meal: how much, and when
+function mealSheet(meal) {
+  let m = mealNow(), x = 1;
+  const part = () => meal.L.map(f => scaleFood(per100(f), Math.round(f.g * x * 10) / 10)), chip = (s, v, on, t) => `<button type="button" class="chip" data-s="${s}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
+  const draw = () => {
+    $('mX').innerHTML = [[.5, '½'], [1, '1'], [1.5, '1½'], [2, '2']].map(([v, t]) => chip('x', v, v === x, t)).join('');
+    $('mM').innerHTML = MEALS.map(v => chip('m', v, v === m, cap(v))).join('');
+    const L = part();
+    $('mSum').textContent = `${mealLine(L)} · ${int(sumOf(L, 'c'))} g carbs · ${int(sumOf(L, 'f'))} g fat`;
+    $('mL').innerHTML = L.map(f => `<li><span>${esc(f.n)}</span><span class="sub">${f.g} g</span></li>`).join('');
+  };
+  openSheet(`${sheetHead(esc(meal.n))}<p id="mSum" class="sub"></p>
+    <p class="label" style="margin:16px 0 0">Portions</p><div id="mX" class="chips"></div>
+    <p class="label" style="margin:16px 0 0">Meal</p><div id="mM" class="chips"></div>
+    <button type="button" class="btn-block" data-s="ok">Add</button><button type="button" class="ghost btn-block" data-s="edit" style="margin-top:8px">Edit this meal</button><ul id="mL" style="margin-top:12px"></ul>`, {
+    x: b => { x = +b.dataset.v; draw(); },
+    m: b => { m = b.dataset.v; draw(); },
+    edit: () => mealEdit(meal),
+    ok: () => {
+      addFoods(part(), m);
+      const M = data.foods.meals; M.splice(M.indexOf(meal), 1); M.unshift(meal); // last used first
+      foodDone('Meal added');
+    },
+  });
+  $('sheet').scrollTop = 0; draw();
+}
+const mealTaken = (n, meal) => (data.foods?.meals ?? []).some(x => x !== meal && x.n.toLowerCase() === n.toLowerCase());
+// build a new meal, or change a saved one; nothing is stored until Save
+function mealEdit(meal) {
+  const d = meal ? { n: meal.n, L: meal.L.map(f => ({ ...f })) } : mealDraft ??= { n: '', L: [] };
+  const err = t => { $('eErr').textContent = t; };
+  const amount = (f, i) => {
+    const line = () => { $('gOut').textContent = mealLine([scaleFood(f, num($('gIn').value))]); };
+    openSheet(`${sheetHead(esc(f.n))}<label>Grams<input id="gIn" inputmode="decimal" value="${i === undefined ? 100 : d.L[i].g}"></label><p id="gOut" class="sub" style="margin-top:8px"></p>
+      <button type="button" class="btn-block" data-s="ok" style="margin-top:12px">${i === undefined ? 'Add to meal' : 'Save'}</button><button type="button" class="ghost btn-block" data-s="back" style="margin-top:8px">Back to meal</button>`, {
+      back: draw,
+      ok: () => { const g = num($('gIn').value); if (!g) return $('gIn').focus(); if (i === undefined) d.L.push(scaleFood(f, g)); else d.L[i] = scaleFood(f, g); draw(); },
+    });
+    $('sheet').scrollTop = 0; $('gIn').oninput = line; line();
+  };
+  function draw() {
+    openSheet(`${sheetHead(meal ? 'Edit meal' : 'New meal')}<label>Name<input id="mN" maxlength="80" placeholder="Chicken and rice" value="${esc(d.n)}"></label>
+      <ul style="margin-top:12px">${d.L.map((f, i) => `<li><button type="button" class="link" data-s="item" data-v="${i}" style="flex:1"><b>${esc(f.n)}</b><br><span class="sub">${f.g} g · ${int(f.k)} kcal</span></button><button type="button" data-s="rm" data-v="${i}" aria-label="Remove ${esc(f.n)}" style="min-width:44px;font-size:20px">×</button></li>`).join('') || '<li class="sub">No foods yet.</li>'}</ul>
+      ${d.L.length ? `<p style="margin-top:12px"><b>Total: ${mealLine(d.L)}</b></p>` : ''}<p id="eErr" class="sub" role="alert" style="color:var(--accent-text);margin-top:8px"></p>
+      <button type="button" class="ghost btn-block" data-s="add" style="margin-top:8px">Add a food</button><button type="button" class="btn-block" data-s="ok" style="margin-top:8px">Save meal</button>
+      ${meal ? '<button type="button" class="ghost btn-block" data-s="del" style="margin-top:8px">Delete meal</button>' : ''}`, {
+      item: b => amount(per100(d.L[b.dataset.v]), +b.dataset.v),
+      rm: b => { d.L.splice(b.dataset.v, 1); draw(); },
+      add: () => foodSheet(amount, 'Add to meal'),
+      ok: () => {
+        const n = d.n.trim(), F = data.foods ??= {};
+        if (!n) { err('Give the meal a name.'); return $('mN').focus(); }
+        if (!d.L.length) return err('Add at least one food.');
+        if (mealTaken(n, meal)) return err(`You already have a meal called “${n}”.`);
+        if (meal) Object.assign(meal, { n, L: d.L }); else { F.meals = [{ n, L: d.L }, ...(F.meals ?? [])]; mealDraft = null; }
+        foodDone('Meal saved');
+      },
+      del: b => { // second tap deletes
+        if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; }
+        data.foods.meals.splice(data.foods.meals.indexOf(meal), 1); foodDone('Meal deleted. Days you logged keep it.');
+      },
+    });
+    $('sheet').scrollTop = 0; $('mN').oninput = e => { d.n = e.target.value; };
+  }
+  draw();
 }
 // f: values per 100 g; item: the logged food being changed
 function gramSheet(f, item) {
@@ -2457,9 +2551,9 @@ function gramSheet(f, item) {
     ${item ? '<div class="row" style="margin-top:8px"><button type="button" class="ghost btn-block" data-s="fav">Keep in my foods</button><button type="button" class="ghost btn-block" data-s="del">Delete</button></div>' : ''}`, {
     m: b => { m = b.dataset.v; $('gM').innerHTML = chips(); },
     ok: () => {
-      const g = num($('gIn').value), r = v => Math.round(v * g / 10) / 10;
+      const g = num($('gIn').value);
       if (!g) return $('gIn').focus();
-      const v = { n: f.n, g, k: r(f.k), p: r(f.p), c: r(f.c), f: r(f.f), m };
+      const v = { ...scaleFood(f, g), m };
       if (item) Object.assign(item, v); else addFoods([v], m);
       foodDone(item ? '' : 'Added');
     },
@@ -2469,28 +2563,43 @@ function gramSheet(f, item) {
   $('gIn').oninput = line; line();
 }
 const keepFood = f => { const F = data.foods ??= {}; F.list = [f, ...(F.list ?? []).filter(x => x.n !== f.n)]; };
-function ownFood() {
-  openSheet(`${sheetHead('Your own food')}<label>Name<input id="oN" maxlength="80"></label><p class="sub" style="margin-top:12px">Per 100 g</p>
-    <div class="mgrid">${[['k', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)']].map(([k, l]) => `<label>${l}<input id="o-${k}" inputmode="decimal"></label>`).join('')}</div>
-    <button type="button" class="btn-block" data-s="ok" style="margin-top:16px">Save</button>`, {
+// then: what to do with a new food; old: the saved food being changed
+function ownFood(then, old) {
+  openSheet(`${sheetHead(old ? 'Edit food' : 'Your own food')}<label>Name<input id="oN" maxlength="80" value="${esc(old?.n ?? '')}"></label><p class="sub" style="margin-top:12px">Per 100 g</p>
+    <div class="mgrid">${[['k', 'Calories'], ['p', 'Protein (g)'], ['c', 'Carbs (g)'], ['f', 'Fat (g)']].map(([k, l]) => `<label>${l}<input id="o-${k}" inputmode="decimal" value="${old?.[k] ?? ''}"></label>`).join('')}</div>
+    <p id="oErr" class="sub" role="alert" style="color:var(--accent-text);margin-top:8px"></p><button type="button" class="btn-block" data-s="ok" style="margin-top:8px">Save</button>
+    ${old ? '<button type="button" class="ghost btn-block" data-s="del" style="margin-top:8px">Delete food</button>' : ''}`, {
+    del: b => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; }
+      data.foods.list.splice(data.foods.list.indexOf(old), 1); foodDone('Food deleted');
+    },
     ok: () => {
       const n = $('oN').value.trim();
       if (!n) return $('oN').focus();
       const f = { n, k: num($('o-k').value), p: num($('o-p').value), c: num($('o-c').value), f: num($('o-f').value) };
-      keepFood(f); save(); gramSheet(f);
+      if ((data.foods?.list ?? []).some(x => x !== old && x.n.toLowerCase() === n.toLowerCase())) { $('oErr').textContent = `You already have a food called “${n}”.`; return; }
+      if (old) { Object.assign(old, f); return foodDone('Food saved'); }
+      keepFood(f); save();
+      if (then) { render(); then(f); } else foodDone('Food saved');
     },
   });
 }
-$('foodAdd').onclick = foodSheet;
+$('foodAdd').onclick = () => foodSheet();
+$('mealNew').onclick = () => mealEdit();
+$('mealsAll').onclick = () => { allMeals = !allMeals; render(); };
+$('myMeals').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-meal]'); if (b) mealSheet(data.foods.meals[b.dataset.meal]); };
+$('foodNew').onclick = () => ownFood();
+$('myFoods').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-mine]'); if (b) ownFood(null, data.foods.list[b.dataset.mine]); };
 $('foodCopy').onclick = () => { for (const f of data.days[addDays(cur(), -1)].food) addFoods([f], f.m); save(); render(); rewards(); };
 $('meals').onclick = e => {
   const b = e.target.closest('[data-food]'), keep = e.target.closest('[data-keep]')?.dataset.keep, F = day(cur()).food;
-  if (b) { const f = F[b.dataset.food], q = 100 / (f.g || 100); gramSheet({ n: f.n, k: f.k * q, p: f.p * q, c: f.c * q, f: f.f * q }, f); }
-  if (keep) openSheet(`${sheetHead('Save as meal')}<label>Name<input id="mN" maxlength="80" value="${cap(keep)}"></label><button type="button" class="btn-block" data-s="ok" style="margin-top:12px">Save</button>`, {
+  if (b) { const f = F[b.dataset.food]; gramSheet(per100(f), f); }
+  if (keep) openSheet(`${sheetHead('Save as meal')}<label>Name<input id="mN" maxlength="80" value="${cap(keep)}"></label><p id="eErr" class="sub" role="alert" style="color:var(--accent-text);margin-top:8px"></p><button type="button" class="btn-block" data-s="ok" style="margin-top:8px">Save</button>`, {
     ok: () => {
       const n = $('mN').value.trim(), o = data.foods ??= {};
       if (!n) return $('mN').focus();
-      o.meals = [{ n, L: F.filter(f => f.m === keep).map(({ n, g, k, p, c, f }) => ({ n, g, k, p, c, f })) }, ...(o.meals ?? []).filter(x => x.n !== n)];
+      if (mealTaken(n)) { $('eErr').textContent = `You already have a meal called “${n}”. Choose another name.`; return; }
+      o.meals = [{ n, L: F.filter(f => f.m === keep).map(({ n, g, k, p, c, f }) => ({ n, g, k, p, c, f })) }, ...(o.meals ?? [])];
       foodDone('Meal saved');
     },
   });
