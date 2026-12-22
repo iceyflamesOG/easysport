@@ -37,6 +37,12 @@
 
   /* design system: 8/12/16/24 spacing, 16px cards, 12px inner elements, round chips */
   section, .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:12px; }
+  /* a card that is one row until tapped */
+  #bwCard summary { display:flex; align-items:center; gap:8px; min-height:44px; margin:-8px 0; list-style:none; cursor:pointer; }
+  #bwCard summary::-webkit-details-marker { display:none; }
+  #bwCard summary .label { margin:0; flex:1; }
+  #bwCard summary .chev { margin:0; }
+  #bwCard details[open] .chev { transform:rotate(90deg); }
   .label { margin:0 0 12px; display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; text-transform:uppercase;
            letter-spacing:.06em; color:var(--muted); }
   .stat { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.1; }
@@ -607,9 +613,9 @@
   <div id="dayInfo"></div>
 </section>
 
-<section id="bwCard" data-tab="history">
-  <p id="bwLabel" class="label"></p>
-  <div class="row spread">
+<section id="bwCard" data-tab="history"><details>
+  <summary><span id="bwLabel" class="label"></span><b id="bwNow"></b><i data-icon="chevR" class="chev"></i></summary>
+  <div class="row spread" style="margin-top:12px">
     <label for="bw" class="set">Weight</label>
     <span class="row"><input id="bw" type="number" min="0" step="0.1" inputmode="decimal" placeholder="—" style="width:96px;text-align:center"><span class="sub">kg</span></span>
   </div>
@@ -624,7 +630,7 @@
     <button type="button" data-k="arm">Arm</button><button type="button" data-k="thigh">Thigh</button>
   </div>
   <div id="bwChart"></div>
-</section>
+</details></section>
 
 <section id="setsCard" data-tab="history">
   <p class="label">Sets per week</p>
@@ -1433,6 +1439,8 @@ function render() {
   $('bw').value = t.bw ?? '';
   for (const i of document.querySelectorAll('[data-meas]')) if (document.activeElement !== i) i.value = t.meas?.[i.dataset.meas] ?? '';
   $('bwLabel').innerHTML = `${icon('scale', 16)}Body${active ? ` · ${shortDate(active)}` : ''}`;
+  const bwLast = lastBw();
+  $('bwNow').textContent = bwLast ? `${bwLast} kg` : 'Add weight';
   const bk = bodyK, bv = x => bk === 'bw' ? x.bw : x.meas?.[bk];
   for (const b of $('bodySeg').children) b.setAttribute('aria-pressed', b.dataset.k === bk);
   const bws = Object.keys(data.days).sort().filter(d => bv(data.days[d])).map(d => ({ d, v: bv(data.days[d]) }));
