@@ -673,12 +673,12 @@
   <summary><span class="label">Sets per week</span><b id="setsNow"></b><i data-icon="chevR" class="chev"></i></summary>
   <div id="setsChart" style="margin-top:12px"></div>
 </details></section>
-<section id="tmCard" data-tab="history">
-  <p class="label"><i data-icon="timer"></i>Time Machine</p>
-  <div class="row spread"><label for="tmDate" class="set">Compare with</label><input id="tmDate" type="date" style="width:auto"></div>
+<section id="tmCard" class="fold" data-tab="history"><details>
+  <summary><span class="label"><i data-icon="timer"></i>Time Machine</span><b id="tmNow"></b><i data-icon="chevR" class="chev"></i></summary>
+  <div class="row spread" style="margin-top:12px"><label for="tmDate" class="set">Compare with</label><input id="tmDate" type="date" style="width:auto"></div>
   <p class="sub" style="margin-top:8px">Then → Now</p>
   <ul id="tmList" style="margin-top:4px"></ul>
-</section>
+</details></section>
 <div data-tab="history"><button id="yearLink" type="button" class="slim"><i data-icon="calendar"></i>Year in review<i data-icon="chevR" class="chev"></i></button></div>
 
 <section data-tab="settings">
@@ -1344,6 +1344,7 @@ function timeMachine(prs, st) {
   if (off) return;
   const D = [tmDate ?? addDays(today(), -90)].map(d => d < first ? first : d > yest ? yest : d)[0];
   Object.assign($('tmDate'), { min: first, max: yest, value: D });
+  $('tmNow').textContent = `since ${shortDate(D)}`;
   const nD = dn(D), nT = dn(today()), then = {}, now = {}, c = { tw: 0, nw: 0, tg: 0, ng: 0 }, lifts = {};
   for (const d of keys) {
     const x = data.days[d], n = dn(d), past = d <= D;
