@@ -105,6 +105,7 @@
   .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:16px; }
   .wordmark { display:flex; align-items:center; gap:6px; font-size:20px; font-weight:600; letter-spacing:-.01em; }
   .wordmark i { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  #profBtn[aria-current] { color:var(--accent-text); }
   .lvchip { padding:0 12px; border:1.5px solid var(--accent-text); border-radius:999px; background:none; color:var(--accent-text); font-size:14px; }
   .xpline { flex-basis:100%; height:2px; border-radius:1px; background:var(--line); overflow:hidden; }
   .xpline i { display:block; height:100%; background:var(--accent-text); transition:width .3s ease; }
@@ -207,6 +208,13 @@
   .steps i { display:block; border-radius:4px; background:var(--accent); opacity:.45; }
   .steps i.sel { opacity:1; }
 
+  /* phones stay upright: iPhones ignore the manifest's orientation, so a phone on its side gets a note instead of the app */
+  @media (orientation:landscape) and (min-width:560px) and (max-height:500px) and (pointer:coarse) {
+    body, body *, dialog, dialog::backdrop { visibility:hidden !important; }
+    html::after { content:"Turn your phone upright to use EasySport"; position:fixed; inset:0; z-index:99; display:grid; place-items:center; padding:24px;
+                  background:var(--bg); color:var(--text); font:600 20px/1.4 -apple-system, system-ui, sans-serif; text-align:center; }
+  }
+
   /* bottom sheet */
   dialog { width:100%; max-width:480px; max-height:86vh; margin:auto auto 0; padding:20px 16px calc(env(safe-area-inset-bottom) + 20px); overflow:auto;
            border:1px solid var(--line); border-bottom:0; border-radius:20px 20px 0 0; background:var(--card); color:var(--text); overscroll-behavior:contain; }
@@ -296,7 +304,8 @@
 </head>
 <body>
 <header class="top">
-  <div><div class="wordmark">EasySport<i aria-hidden="true"></i></div><span id="todayDate" class="sub"></span></div>
+  <button id="profBtn" type="button" class="iconbtn" data-show="athlete" data-go="athlete" aria-label="Profile"><i data-icon="user"></i></button>
+  <div style="flex:1"><div class="wordmark">EasySport<i aria-hidden="true"></i></div><span id="todayDate" class="sub"></span></div>
   <div class="row">
     <button id="lvlChip" type="button" class="lvchip" data-go="athlete"></button>
     <button id="gear" type="button" class="iconbtn" data-go="settings" aria-label="Settings"><i data-icon="settings"></i></button>
@@ -363,7 +372,6 @@
   <button id="tileStreak" type="button" class="tile" data-go="history"></button>
   <button id="tileRecord" type="button" class="tile"></button>
 </div>
-<div data-tab="today"><button id="yearBtn" type="button" class="slim" hidden></button></div>
 
 <section data-tab="water">
   <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
@@ -404,18 +412,18 @@
 </section>
 <section data-tab="food">
   <p class="label">Protein</p>
-  <div class="bigring">
-    <svg id="pRing" class="ring" viewBox="0 0 120 120" width="160" height="160" role="img" aria-label="Protein progress">
+  <div class="row" style="gap:16px">
+    <svg id="pRing" class="ring" viewBox="0 0 120 120" width="96" height="96" style="flex:none" role="img" aria-label="Protein progress">
       <circle class="track" cx="60" cy="60" r="50" stroke-width="10"/>
       <circle id="pFill" class="fill" cx="60" cy="60" r="50" stroke-width="10" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
-      <text id="pText" x="60" y="66" text-anchor="middle" style="font-size:16px">0 g</text>
+      <text id="pText" x="60" y="66" text-anchor="middle" style="font-size:16.5px">0 g</text>
     </svg>
-  </div>
-  <div class="btngrid four">
-    <button type="button" class="ghost" data-p="-10" aria-label="Remove 10 g">−10</button>
-    <button type="button" data-p="10" aria-label="Add 10 g">+10</button>
-    <button type="button" data-p="20" aria-label="Add 20 g">+20</button>
-    <button type="button" data-p="30" aria-label="Add 30 g">+30</button>
+    <div class="btngrid" style="flex:1;margin:0">
+      <button type="button" class="ghost" data-p="-10" aria-label="Remove 10 g">−10</button>
+      <button type="button" data-p="10" aria-label="Add 10 g">+10</button>
+      <button type="button" data-p="20" aria-label="Add 20 g">+20</button>
+      <button type="button" data-p="30" aria-label="Add 30 g">+30</button>
+    </div>
   </div>
   <form id="pForm" class="row" style="margin-top:8px">
     <input id="pAmount" type="number" step="1" inputmode="numeric" placeholder="Custom amount (g)" aria-label="Custom amount in grams">
@@ -645,10 +653,10 @@
   <div id="bwChart"></div>
 </details></section>
 
-<section id="setsCard" data-tab="history">
-  <p class="label">Sets per week</p>
-  <div id="setsChart"></div>
-</section>
+<section id="setsCard" class="fold" data-tab="history"><details>
+  <summary><span class="label">Sets per week</span><b id="setsNow"></b><i data-icon="chevR" class="chev"></i></summary>
+  <div id="setsChart" style="margin-top:12px"></div>
+</details></section>
 <section id="tmCard" data-tab="history">
   <p class="label"><i data-icon="timer"></i>Time Machine</p>
   <div class="row spread"><label for="tmDate" class="set">Compare with</label><input id="tmDate" type="date" style="width:auto"></div>
@@ -737,7 +745,6 @@
   <button type="button" data-show="workout"><i data-icon="dumbbell" data-size="22"></i>Training</button>
   <button type="button" data-show="food"><i data-icon="utensils" data-size="22"></i>Food</button>
   <button type="button" data-show="history"><i data-icon="chart" data-size="22"></i>Progress</button>
-  <button type="button" data-show="athlete"><i data-icon="user" data-size="22"></i>Profile</button>
 </nav>
 <div class="snacks">
   <div id="toast" class="toast" role="status"></div>
@@ -961,6 +968,7 @@ const waterStreak = () => {
   return n;
 };
 let calMonth = new Date(); calMonth.setDate(1);
+let dayOpen = false; // the exercise list on that card
 let calDay = today(); // the calendar day shown in the card under it
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -1466,6 +1474,7 @@ function render() {
     return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).filter(lifted).reduce((a, e) => a + e.sets, 0), 0) };
   });
   $('setsCard').classList.toggle('off', weeks.every(w => !w.v));
+  $('setsNow').textContent = `${weeks.at(-1).v} this week`;
   $('setsChart').innerHTML = weeks.some(w => w.v) ? chart('', weeks, 'sets', 'Sets per week', 'week') : '';
 
   // UI state in its own key, outside data and backups
@@ -1484,12 +1493,8 @@ function render() {
         class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't ' : ''}${d === calDay ? 'sel' : ''}">${i + 1}</button>`;
     }).join('');
 
-  // year in review: the Home card from Dec 1 to Jan 15 for the year that's ending or just ended; Progress and Profile link any time
+  // year in review: linked from Progress and Profile
   const years = yearsWithData();
-  const ry = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 && now.getDate() <= 15 ? now.getFullYear() - 1 : 0;
-  $('yearBtn').hidden = !ry || !years.includes(ry);
-  $('yearBtn').innerHTML = `<span style="color:var(--accent-text);display:inline-flex">${icon('calendar')}</span>Your ${ry} in review${icon('chevR').replace('class="ic"', 'class="ic chev"')}`;
-  $('yearBtn').dataset.y = ry;
   $('yearLink').hidden = $('yearOpen').hidden = !years.length;
 
   if (!$('athlete').hidden) {
@@ -1712,9 +1717,9 @@ function render() {
       x.bw ? `<span>${icon('scale', 16)} ${x.bw} kg</span>` : ''}</p>` +
     (x.health ? `<p class="sub" style="margin-top:4px">${icon('moon', 16)} ${healthText(x.health)}</p>` : '') +
     (x.meas ? `<p class="sub" style="margin-top:4px">${MEAS.filter(k => x.meas[k]).map(k => `${cap(k)} ${x.meas[k]}`).join(' · ')} cm</p>` : '') +
-    (x.ex.length ? `<p class="sub" style="margin:8px 0">${icon('dumbbell', 16)} ${plural(x.ex.length, 'exercise')}${len}</p><ul>${x.ex.map(e =>
+    (x.ex.length ? `<div class="fold" style="margin-top:8px"><details id="dayEx"${dayOpen ? ' open' : ''}><summary><span class="sub" style="flex:1">${icon('dumbbell', 16)} ${plural(x.ex.length, 'exercise')}${len}</span><i class="chev">${icon('chevR')}</i></summary><ul style="margin-top:8px">${x.ex.map(e =>
       `<li><span><b>${link(e)}</b>${cup(e)}<br><span class="sub">${fmt(e)}</span></span>
-       <span class="sub">${e.done === undefined ? '' : e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`}</span></li>`).join('')}</ul>`
+       <span class="sub">${e.done === undefined ? '' : e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`}</span></li>`).join('')}</ul></details></div>`
       : x.cardio ? '' : '<p class="sub" style="margin-top:8px">No workout.</p>') +
     (x.cardio ? `<p class="sub" style="margin:8px 0 0">${icon('timer', 16)} Cardio</p><ul>${x.cardio.map(c => `<li><span>${cardioText(c)}</span></li>`).join('')}</ul>` : '') +
     // free text: always through esc()
@@ -2237,8 +2242,8 @@ document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => addProtein(
 $('pForm').onsubmit = e => { e.preventDefault(); const g = Math.round(+$('pAmount').value); if (g) addProtein(g); $('pAmount').value = ''; };
 // like the water goal: today's stamp moves too, past days keep theirs
 $('pGoal').onchange = e => { const g = parseInt(e.target.value); if (g > 0) { data.proteinGoal = day().pg = g; save(); } render(); };
+$('dayInfo').addEventListener('toggle', e => { if (e.target.id === 'dayEx') dayOpen = e.target.open; }, true);
 $('yearOpen').onclick = () => { yearShown = null; show('year'); };
-$('yearBtn').onclick = () => { yearShown = +$('yearBtn').dataset.y; show('year'); };
 // step through years that have data, skipping empty ones
 const stepYear = s => { const ys = yearsWithData(); yearShown = ys[ys.indexOf(yearShown) + s] ?? yearShown; render(); };
 $('yearPrev').onclick = () => stepYear(-1);
