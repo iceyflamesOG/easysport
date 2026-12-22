@@ -16,35 +16,224 @@ function migrate(old, now = localDay(Date.now())) {
   return x;
 }
 
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const isPlain = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const eq = (a, b) => {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === b.length && a.every((v, i) => eq(v, b[i]));
+  const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+  return ka.length === kb.length && ka.every(k => eq(a[k], b[k]));
+};
+
+// ---------- merging: two open copies of the app each send only what they changed
+// Things that are counted up are merged as differences, never by taking the larger total.
+const COUNTER = /^days\/[^/]+\/(water|protein)$/;
+// what makes a list item the same item in two copies; sets have no name, they go by position
+const keysOf = (L, path) => {
+  const seen = {}, by = /\/(s|wu)$/.test(path) ? null : x => x?.id ?? x?.n ?? x?.name ?? JSON.stringify(x);
+  return by && L.map(x => { const k = by(x); seen[k] = (seen[k] ?? 0) + 1; return `${k}#${seen[k]}`; });
+};
+const LISTS = /^(templates|templates\/[^/]+\/ex|days\/[^/]+\/(ex|food|cardio)|foods\/(list|meals)|foods\/meals\/[^/]+\/L)$|\/(s|wu)$/; // other arrays (plates, grid) are one value
+
+// b: what both copies started from, m: this copy now, t: what is stored now. Returns the result; none of the three is changed.
+function merge3(b, m, t, path = '') {
+  if (eq(m, b)) return t;
+  if (eq(t, b)) return m; // no shortcut for m = t: two copies that each added 200 ml look the same and still make 400
+  if (m === undefined) return t; // deleted here but edited there: the edit stays
+  if (t === undefined) return m;
+  if (COUNTER.test(path)) return Math.max(0, t + m - (b ?? 0));
+  const k = path.split('/').pop();
+  if (/^days\/[^/]+\/t0$/.test(path)) return Math.min(m, t);
+  if (/^days\/[^/]+\/t1$/.test(path) || k === 'lastUsed') return m > t ? m : t;
+  const sub = p => path ? `${path}/${p}` : p;
+  if (isPlain(m) && isPlain(t)) {
+    const B = isPlain(b) ? b : {}, o = {};
+    for (const p of new Set([...Object.keys(t), ...Object.keys(m)])) { const v = merge3(B[p], m[p], t[p], sub(p)); if (v !== undefined) o[p] = v; }
+    return /^days\/[^/]+\/ex\/[^/]+$/.test(path) && o.s?.length ? syncEntry(o) : o;
+  }
+  if (Array.isArray(m) && Array.isArray(t) && LISTS.test(path)) {
+    const B = Array.isArray(b) ? b : [], kb = keysOf(B, path);
+    if (!kb) { // sets, by position: the shared ones are merged one by one, the ones added on either side all stay
+      const out = [];
+      for (let i = 0; i < B.length; i++) { const v = merge3(B[i], m[i], t[i], sub('q')); if (v !== undefined) out.push(v); }
+      return [...out, ...m.slice(B.length), ...t.slice(B.length)];
+    }
+    const km = keysOf(m, path), kt = keysOf(t, path), of = (K, L) => new Map(K.map((k, i) => [k, L[i]])), Mb = of(kb, B), Mm = of(km, m), Mt = of(kt, t), res = new Map();
+    for (const k of new Set([...kt, ...km])) { const v = merge3(Mb.get(k), Mm.get(k), Mt.get(k), sub('q')); if (v !== undefined) res.set(k, v); }
+    // whoever changed the order decides it; what only the other copy has goes behind the item it stood behind there
+    const both = kb.filter(k => Mm.has(k)), moved = !eq(both, km.filter(k => Mb.has(k)));
+    const [lead, other] = moved ? [km, kt] : [kt, km], order = lead.filter(k => res.has(k));
+    other.forEach((k, i) => {
+      if (!res.has(k) || order.includes(k)) return;
+      let at = -1; for (let j = i - 1; j >= 0 && at < 0; j--) at = order.indexOf(other[j]);
+      order.splice(at + 1, 0, k);
+    });
+    return order.map(k => res.get(k));
+  }
+  return m;
+}
+// Makes target equal to src while keeping the same objects, so a row or a sheet that is open keeps pointing at the right thing
+function blend(target, src) {
+  if (Array.isArray(target) && Array.isArray(src)) {
+    const kt = keysOf(target, '') ?? [], old = new Map(kt.map((k, i) => [k, target[i]])), positional = src.every(q => isPlain(q) && !('id' in q) && !('n' in q) && !('name' in q));
+    const next = keysOf(src, '').map((k, i) => { const was = positional ? target[i] : old.get(k); return was === undefined ? src[i] : blend(was, src[i]); });
+    target.length = 0; target.push(...next); return target;
+  }
+  if (isPlain(target) && isPlain(src)) {
+    for (const k of Object.keys(target)) if (!(k in src)) delete target[k];
+    for (const k of Object.keys(src)) target[k] = blend(target[k], src[k]);
+    return target;
+  }
+  return src;
+}
+// Every logged exercise, food and template carries an id, so two copies can tell them apart. ref: an earlier copy to take ids from.
+function ensureIds(x, ref) {
+  const fill = (L, R) => { const used = new Set(L.map(e => e.id)); L.forEach((e, i) => {
+    if (e.id) return;
+    const was = [R?.[i], ...(R ?? [])].find(r => r?.id && !used.has(r.id) && r.name === e.name);
+    used.add(e.id = was?.id ?? uid());
+  }); };
+  for (const [d, o] of Object.entries(x.days ?? {})) { fill(o.ex, ref?.days?.[d]?.ex); if (o.food) fill(o.food, ref?.days?.[d]?.food); }
+  fill(x.templates, ref?.templates);
+  return x;
+}
+// defaults and stamps; the same input always gives the same output
+function normalise(x, ref) {
+  x.templates ??= []; x.weekGoal ??= 3; x.days ??= {};
+  for (const d of Object.values(x.days)) { d.goal ??= x.goal; d.wg ??= x.weekGoal; d.pg ??= x.proteinGoal ?? 140; }
+  return ensureIds(x, ref);
+}
+
+// ---------- the store
+// One record holds everything. Every save reads that record, adds this copy's changes and writes it back, all inside one
+// IndexedDB transaction, so two open copies queue up behind each other and neither can overwrite the other.
+// kv: data (the record), meta {rev, epoch, ops}, recovery {at, data} (the state before the last restore).
+const LS = 'easysport-v2', LSM = 'easysport-v2-meta', HAD = 'easysport-idb'; // HAD: this browser has kept data in IndexedDB before
 const store = {
-  db: null,
-  onerror: () => {},
+  db: null, mode: 'idb', base: null, live: null, rev: 0, epoch: null, dirty: false, replacing: null, tries: [], busy: null, state: 'saved',
+  onstate: () => {},  // 'saved' | 'saving' | 'failed'
+  onchange: () => {}, // another copy's changes are now in the live data
+  async open() {
+    this.db = await new Promise((ok, no) => {
+      const r = indexedDB.open('easysport', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
+    });
+    this.db.onclose = () => { this.db = null; }; // iOS closes it in the background; the next save opens it again
+  },
+  // fn(data, meta) → {data?, meta?, recovery?} to write, or nothing. Reads and writes happen in one go.
+  async tx(fn) {
+    if (this.mode === 'local') {
+      const read = k => { const v = localStorage.getItem(k); return v ? JSON.parse(v) : undefined; };
+      const work = () => {
+        const out = fn(read(LS), read(LSM)) ?? {};
+        if (out.recovery) { try { localStorage.setItem('easysport-recovery', JSON.stringify(out.recovery)); } catch {} }
+        if (out.data) { localStorage.setItem(LS, JSON.stringify(out.data)); localStorage.setItem(LSM, JSON.stringify(out.meta)); }
+        return out;
+      };
+      return navigator.locks ? navigator.locks.request('easysport-store', work) : work(); // without locks: one synchronous step
+    }
+    const go = () => new Promise((ok, no) => {
+      const t = this.db.transaction('kv', 'readwrite', { durability: 'strict' }), s = t.objectStore('kv'), m = s.get('meta'), d = s.get('data');
+      let out = {}, err = null;
+      d.onsuccess = () => {
+        try { out = fn(d.result, m.result) ?? {}; for (const k of ['data', 'meta', 'recovery']) if (out[k]) s.put(out[k], k); }
+        catch (e) { err = e; try { t.abort(); } catch {} }
+      };
+      t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(err ?? t.error ?? new Error('aborted'));
+    });
+    if (this.db) { try { return await go(); } catch (e) { if (e.name !== 'InvalidStateError' && e.name !== 'UnknownError') throw e; this.db = null; } }
+    await this.open();
+    return go();
+  },
   async load() {
     const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-    let x = null;
-    try {
-      this.db = await new Promise((ok, no) => {
-        const r = indexedDB.open('easysport', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('kv');
-        r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
-      });
-      x = await new Promise((ok, no) => { const r = this.db.transaction('kv').objectStore('kv').get('data'); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => no(r.error); });
-      navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear it
-    } catch { this.db = null; }
-    x ??= read('easysport-v2'); // written only where IndexedDB doesn't work
-    if (x) return x;
-    const v1 = read('easysport-v1');
-    x = v1 ? migrate(v1) : { v: 2, goal: 2000, goalTop: 2500, days: {} };
-    this.save(x);
-    return x;
+    const had = localStorage.getItem(HAD);
+    for (let i = 0; ; i++) {
+      try { await this.open(); break; }
+      catch (e) {
+        if (i < (had ? 4 : 1)) { await new Promise(r => setTimeout(r, 200 * (i + 1))); continue; }
+        // the data is in there but the browser can't open it right now: stop rather than start empty beside it
+        if (had) throw Object.assign(new Error('locked'), { cause: e });
+        this.mode = 'local'; break;
+      }
+    }
+    const out = await this.tx((x, meta) => {
+      // the first copy to get here writes; a second one opened at the same moment finds it done
+      const next = x ? clone(x) : (this.mode === 'idb' && read(LS)) || (v1 => v1 ? migrate(v1) : { v: 2, goal: 2000, goalTop: 2500, days: {} })(read('easysport-v1'));
+      normalise(next);
+      const same = x && meta && eq(next, x);
+      return { result: next, ...(same ? { was: meta } : { data: next, meta: { rev: (meta?.rev ?? 0) + 1, epoch: meta?.epoch ?? uid(), ops: meta?.ops ?? [] } }) };
+    });
+    if (this.mode === 'idb') { try { localStorage.setItem(HAD, '1'); } catch {} navigator.storage?.persist?.().catch(() => {}); } // ask the browser not to clear it
+    const meta = out.meta ?? out.was;
+    this.rev = meta.rev; this.epoch = meta.epoch; this.base = clone(out.result); this.live = clone(out.result);
+    if (typeof BroadcastChannel !== 'undefined') { this.channel = new BroadcastChannel('easysport'); this.channel.onmessage = e => { if (e.data?.rev !== this.rev) this.pull(); }; }
+    addEventListener('storage', e => { if (e.key === LSM) this.pull(); });
+    return this.live;
   },
-  save(x) {
-    try {
-      if (!this.db) return localStorage.setItem('easysport-v2', JSON.stringify(x));
-      const t = this.db.transaction('kv', 'readwrite');
-      t.objectStore('kv').put(x, 'data'); // copies x now, so later edits don't slip in
-      t.onerror = t.onabort = () => this.onerror();
-    } catch { this.onerror(); }
+  // a day that was only opened, not filled in: known on both sides, so it never counts as a change
+  seed(d, x) { this.base.days[d] ??= clone(x); },
+  set(s) { if (s !== this.state) { this.state = s; this.onstate(s); } },
+  // Saves the live data. Resolves to true once it is really on the device, false if it could not be written (it is kept and tried again).
+  save(o = {}) {
+    if (o.replace) this.replacing = o.replace;
+    this.dirty = true;
+    return this.busy ??= this.flush().finally(() => { this.busy = null; });
+  },
+  async flush() {
+    this.set('saving');
+    while (this.dirty) {
+      this.dirty = false;
+      const rep = this.replacing, job = { id: uid(), mine: normalise(clone(this.live)) }; // copied now, so later taps don't slip in
+      blend(this.live, clone(job.mine)); // the ids just given
+      try {
+        const out = await this.tx((x, meta) => {
+          const ops = meta?.ops ?? [], next = { rev: (meta?.rev ?? 0) + 1, epoch: meta?.epoch ?? uid(), ops: [...ops, job.id].slice(-50), at: Date.now() };
+          if (rep) return { data: job.mine, meta: { ...next, epoch: uid() }, ...(x ? { recovery: { at: Date.now(), why: rep, data: x } } : {}) };
+          if (!x) return { data: job.mine, meta: next };
+          // a save that seemed to fail may have landed after all: then its changes are in there and don't count twice
+          const from = this.tries.findLast(j => ops.includes(j.id))?.mine ?? this.base;
+          return { data: normalise(merge3(from, job.mine, normalise(clone(x), from)), job.mine), meta: next };
+        });
+        this.tries = []; if (rep) this.replacing = null;
+        this.take(job.mine, out);
+        this.channel?.postMessage({ rev: this.rev });
+      } catch (e) {
+        this.tries.push(job); this.dirty = true; this.error = e; this.set('failed');
+        return false;
+      }
+    }
+    this.set('saved');
+    return true;
+  },
+  // what is stored becomes the new starting point; what others added joins the live data. mine: the state this copy's data had when it was last in step
+  take(mine, { data, meta }) {
+    this.rev = meta.rev; this.epoch = meta.epoch; this.base = clone(data);
+    if (eq(mine, data)) return;
+    const next = merge3(mine, this.live, data);
+    if (!eq(next, this.live)) { blend(this.live, clone(next)); this.onchange(); }
+  },
+  // another copy saved, or the app came back from the background
+  async pull() {
+    if (this.busy) { await this.busy; if (this.busy) return; }
+    if (this.state === 'failed') return this.save();
+    let out;
+    try { out = await this.tx((x, meta) => ({ x, m: meta })); } catch { return false; }
+    if (this.busy || this.dirty || !out.x || !out.m) return false;
+    const x = normalise(clone(out.x), this.base);
+    if (out.m.rev === this.rev && eq(x, this.base)) return true;
+    const mine = clone(this.live), edited = !eq(mine, this.base);
+    this.take(this.base, { data: x, meta: out.m });
+    if (edited) this.save();
+    return true;
+  },
+  // the state kept from before the last restore, or null
+  async recovery() {
+    if (this.mode === 'local') return JSON.parse(localStorage.getItem('easysport-recovery') || 'null');
+    if (!this.db) await this.open();
+    return new Promise((ok, no) => { const r = this.db.transaction('kv').objectStore('kv').get('recovery'); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => no(r.error); });
   },
 };
 
@@ -152,4 +341,4 @@ function mergeCoach(x, file) {
   if (num(s.rest) > 0) x.rest ??= num(s.rest);
   return got;
 }
-if (typeof module !== 'undefined') module.exports = { migrate, mergeCoach, syncEntry };
+if (typeof module !== 'undefined') module.exports = { migrate, mergeCoach, syncEntry, merge3, blend, normalise, ensureIds, eq, clone };
