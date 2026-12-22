@@ -105,6 +105,10 @@
   .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:16px; }
   .wordmark { display:flex; align-items:center; gap:6px; font-size:20px; font-weight:600; letter-spacing:-.01em; }
   .wordmark i { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .hello { display:flex; white-space:nowrap; }
+  #hello { min-width:0; overflow:hidden; text-overflow:ellipsis; } /* a long name gives way, the date doesn't */
+  #hello:not(:empty) + #todayDate::before { content:"·"; margin:0 4px; }
+  #todayDate { flex:none; }
   #profBtn[aria-current] { color:var(--accent-text); }
   .lvchip { padding:0 12px; border:1.5px solid var(--accent-text); border-radius:999px; background:none; color:var(--accent-text); font-size:14px; }
   .xpline { flex-basis:100%; height:2px; border-radius:1px; background:var(--line); overflow:hidden; }
@@ -319,11 +323,11 @@
 </head>
 <body>
 <header class="top">
-  <button id="profBtn" type="button" class="iconbtn" data-show="athlete" data-go="athlete" aria-label="Profile"><i data-icon="user"></i></button>
-  <div style="flex:1"><div class="wordmark">EasySport<i aria-hidden="true"></i></div><span id="todayDate" class="sub"></span></div>
+  <div style="flex:1;min-width:0"><div class="wordmark">EasySport<i aria-hidden="true"></i></div><span class="sub hello"><span id="hello"></span><span id="todayDate"></span></span></div>
   <div class="row">
     <button id="lvlChip" type="button" class="lvchip" data-go="athlete"></button>
     <button id="gear" type="button" class="iconbtn" data-go="settings" aria-label="Settings"><i data-icon="settings"></i></button>
+    <button id="profBtn" type="button" class="iconbtn" data-show="athlete" data-go="athlete" aria-label="Profile"><i data-icon="user"></i></button>
   </div>
   <div class="xpline" aria-hidden="true"><i id="xpFill"></i></div>
 </header>
@@ -481,7 +485,7 @@
 <section id="athlete" data-tab="athlete">
   <p class="label"><i data-icon="user"></i>Profile</p>
   <div class="row spread">
-    <div><div id="athRank" class="rank"></div><div id="athLevel" class="stat"></div></div>
+    <div style="min-width:0"><h2 id="athName" style="margin:0 0 4px;overflow-wrap:anywhere"></h2><div id="athRank" class="rank"></div><div id="athLevel" class="stat"></div></div>
     <span style="color:var(--accent-text)"><i data-icon="award" data-size="40"></i></span>
   </div>
   <div id="athBar" style="margin-top:12px"></div>
@@ -701,6 +705,7 @@
 <section class="c2" data-tab="settings">
   <p class="label"><i data-icon="user"></i>You</p>
   <div class="mgrid" style="margin-top:0">
+    <label style="grid-column:1/-1">Name<input data-cfg="me.name" maxlength="40" autocomplete="given-name" placeholder="Your name"></label>
     <label>Sex<select data-cfg="me.sex"><option value="">—</option><option value="m">Male</option><option value="f">Female</option></select></label>
     <label>Age<input data-cfg="me.age" type="number" min="1" max="120" inputmode="numeric"></label>
     <label>Height (cm)<input data-cfg="me.height" type="number" min="50" max="250" inputmode="numeric"></label>
@@ -740,6 +745,7 @@
   <h2 style="font-size:24px;margin-bottom:4px">Welcome to EasySport</h2>
   <p class="sub">Set your goals. You can change them any time in Settings.</p>
   <form id="setupForm">
+    <label style="display:block;margin-top:16px">What's your name?<input id="suName" maxlength="40" autocomplete="given-name" placeholder="Optional"></label>
     <ul style="margin:16px 0">
       <li><label for="suWater" class="set">Water goal (ml a day)</label><input id="suWater" type="number" min="100" max="10000" step="50" inputmode="numeric" class="num" value="2000"></li>
       <li><label for="suWeek" class="set">Workouts a week</label><input id="suWeek" type="number" min="1" max="7" inputmode="numeric" class="num" value="3"></li>
@@ -1375,6 +1381,7 @@ function render() {
   if (editing && !t.ex.includes(editing)) resetForm(); // deleted, or the day changed under the edit
   $('editBar').hidden = !active;
   if (active) $('editText').textContent = `Editing ${new Date(active + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+  $('hello').textContent = data.me?.name ? `Hi ${data.me.name}` : '';
   $('todayDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   $('goal').value = data.goal; $('goalTop').value = data.goalTop ?? ''; $('platesIn').value = plateSet().join(', '); renderCfg(); $('weekGoal').value = data.weekGoal; $('pGoal').value = pGoal(); $('barKg').value = barKg();
 
@@ -1520,6 +1527,7 @@ function render() {
   if (!$('athlete').hidden) {
     const bar = `<div class="bar" role="progressbar" aria-label="XP to level ${lv + 1}" aria-valuemin="0" aria-valuemax="${lvTo - lvFrom}"
       aria-valuenow="${st.xp - lvFrom}"><i style="width:${(st.xp - lvFrom) / (lvTo - lvFrom) * 100}%"></i></div>`;
+    $('athName').textContent = data.me?.name ?? ''; $('athName').hidden = !data.me?.name;
     $('athRank').textContent = rankOf(lv);
     $('athLevel').textContent = `Level ${lv}`;
     $('athBar').innerHTML = bar + `<p class="sub" style="margin-top:8px">${st.xp.toLocaleString('en-US')} XP · ${(lvTo - st.xp).toLocaleString('en-US')} to level ${lv + 1}</p>`;
@@ -2032,7 +2040,7 @@ const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days
     Object.entries(v).every(([f, t]) => f === 'm' ? MUSCLES.includes(t) : f === 'eq' ? EQUIP.includes(t) : f === 'kind' ? ['w', 'bw', 'time'].includes(t) : f === 'cue' && isText(500)(t)))) &&
   optPos(x.goalTop) && optPos(x.rest) && opt(x.sound, v => v === 'off') && opt(x.plates, g => Array.isArray(g) && g.length > 0 && g.every(v => isNum(v) && v > 0)) &&
   opt(x.tg, isNums(['kcal', 'carb', 'fat', 'steps', 'cheat'])) && opt(x.prog, p => isObj(p) && Object.values(p).every(isProg)) &&
-  opt(x.me, m => isObj(m) && opt(m.sex, v => ['m', 'f'].includes(v)) && opt(m.goal, v => ['maintain', 'build', 'lose'].includes(v)) && ['age', 'height', 'act'].every(k => optPos(m[k]))) &&
+  opt(x.me, m => isObj(m) && opt(m.name, isText(40)) && opt(m.sex, v => ['m', 'f'].includes(v)) && opt(m.goal, v => ['maintain', 'build', 'lose'].includes(v)) && ['age', 'height', 'act'].every(k => optPos(m[k]))) &&
   opt(x.easy, o => isObj(o) && optPos(o.every) && opt(o.at, isDate) && opt(o.snooze, isDate)) &&
   opt(x.foods, o => isObj(o) && opt(o.list, l => Array.isArray(l) && l.every(isFood)) && opt(o.meals, l => Array.isArray(l) && l.every(m => isObj(m) && isText(80)(m.n) && Array.isArray(m.L) && m.L.every(f => isFood(f) && isNum(f.g)))));
 const replaceData = x => { for (const k of Object.keys(data)) delete data[k]; Object.assign(data, x); data.templates ??= []; data.weekGoal ??= 3; stampAll(); };
@@ -2225,6 +2233,7 @@ $('suNoProtein').onchange = e => $('suProtein').disabled = e.target.checked;
 $('setupForm').onsubmit = e => {
   e.preventDefault();
   const g = parseInt($('suWater').value), w = parseInt($('suWeek').value), p = parseInt($('suProtein').value), prog = +e.target.prog.value;
+  const name = $('suName').value.trim(); if (name) (data.me ??= {}).name = name;
   if (g > 0) { data.goal = g; if (data.goalTop <= g) delete data.goalTop; }
   if (w >= 1 && w <= 7) data.weekGoal = w;
   if (!$('suNoProtein').checked && p > 0) data.proteinGoal = p; // skipped: left unset
@@ -2722,7 +2731,7 @@ function renderCfg() {
   $('meBw').textContent = 'Your weight is shared with Progress. Update it in either place.';
 }
 document.querySelectorAll('[data-cfg]').forEach(i => i.onchange = () => {
-  const [a, b] = i.dataset.cfg.split('.'), text = ['me.sex', 'me.goal', 'sound'].includes(i.dataset.cfg), v = text ? i.value : num(i.value);
+  const [a, b] = i.dataset.cfg.split('.'), text = ['me.name', 'me.sex', 'me.goal', 'sound'].includes(i.dataset.cfg), v = text ? i.value.trim() : num(i.value);
   const o = b ? data[a] ??= {} : data, k = b ?? a;
   if (v) o[k] = v; else delete o[k];
   if (b && !Object.keys(o).length) delete data[a];
