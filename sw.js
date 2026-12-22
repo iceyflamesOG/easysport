@@ -1,7 +1,7 @@
 // Network first, so updates show up right away; on a weak signal a cached copy answers after 2.5 s
 // while the network keeps going and refreshes the cache. Offline, the cache answers.
-const CACHE = 'easysport-v3';
-const FILES = ['./', 'index.html', 'lib.js', 'store.js', 'manifest.json', 'icon.png']; // relative: the app lives under /easysport/
+const CACHE = 'easysport-v4';
+const FILES = ['./', 'index.html', 'lib.js', 'store.js', 'health.js', 'manifest.json', 'icon.png']; // relative: the app lives under /easysport/
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

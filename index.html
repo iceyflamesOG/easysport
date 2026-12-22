@@ -206,6 +206,10 @@
   dialog::backdrop { background:rgba(0, 0, 0, .6); }
   dialog li button.link { width:100%; min-height:44px; color:var(--text); }
   dialog .chips { margin:12px 0; }
+  .how { margin:12px 0; padding-left:22px; }
+  .how li { display:list-item; padding:0 0 12px 4px; border:0; }
+  .how li::marker { color:var(--accent-text); font-weight:600; }
+  pre { margin:0 0 12px; padding:12px; border-radius:12px; background:var(--raise); font-size:14px; white-space:pre-wrap; user-select:all; -webkit-user-select:all; }
   .scroll { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
   .scroll .chip { flex:none; }
   body:not(.ready) { visibility:hidden; } /* until the data is read, every screen would show at once */
@@ -411,6 +415,9 @@
   <h2 id="recTitle"></h2>
   <p><span id="stepNum" class="stat"></span> <span id="stepOf" class="sub"></span></p>
   <div id="stepBars" class="steps" role="img"></div>
+  <button id="syncBtn" type="button" class="btn-block" style="margin-top:16px"><i data-icon="watch"></i>Sync from watch</button>
+  <p id="syncLast" class="sub" style="margin-top:8px"></p>
+  <button id="syncHelp" type="button" class="ghost btn-block" style="margin-top:8px">Set up the shortcut</button>
 </section>
 <section data-tab="recovery">
   <p class="label"><i data-icon="scale"></i>Energy, kcal</p>
@@ -720,12 +727,14 @@
 
 <script src="lib.js"></script>
 <script src="store.js"></script>
+<script src="health.js"></script>
 <script type="module">
 // inline icons, Lucide-style strokes drawn here: 24 viewBox, 2 px round strokes, currentColor, no fill
 const ICONS = {
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-4-7-13-7-13S5 11 5 15a7 7 0 0 0 7 7z"/>',
   utensils: '<path d="M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-2.5 1-4 3.5-4 7v4h4"/>',
   dumbbell: '<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
+  watch: '<circle cx="12" cy="12" r="6"/><path d="M12 9.5V12l1.5 1.5M9 6.5 9.5 2h5l.5 4.5M9 17.5l.5 4.5h5l.5-4.5"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/>',
   dots: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   flame: '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-13-3 2-5 5-5 9-1-1-2-2-2-4-2 2-2 5-2 8 0 4 3 7 7 7z"/>',
@@ -2478,7 +2487,7 @@ $('meals').onclick = e => {
   });
 };
 
-// ---------- recovery: steps, sleep and energy, typed in by hand
+// ---------- recovery: steps, sleep and energy, from the watch or typed in
 const healthText = h => [h.steps && `${int(h.steps)} steps`, h.sleep && `${hm(h.sleep)} sleep`, h.rhr && `${h.rhr} bpm`, h.active && `${int(h.active)} active kcal`].filter(Boolean).join(' · ');
 const lastBw = () => { const d = Object.keys(data.days).sort().findLast(d => d <= cur() && data.days[d].bw); return d && data.days[d].bw; };
 // resting burn (Mifflin-St Jeor); null until sex, age, height and a body weight are known
@@ -2496,7 +2505,9 @@ function renderRecovery(when) {
   const act = h.active ?? mins * 5, rest = d < today() && h.resting ? h.resting : bmr(), eat = foodSum(x, 'k'), tot = rest && rest + act, bal = eat - tot;
   $('energy').innerHTML = [['Eaten', int(eat)], [rest ? 'Burned, full day' : 'Active', int(tot || act)], ...(tot && eat ? [['Balance', `${bal > 0 ? '+' : '−'}${int(Math.abs(bal))}`]] : [])]
     .map(([k, v]) => `<div class="statchip"><span class="sub">${k}</span><b>${v}</b></div>`).join('');
-  $('energyNote').textContent = `${h.active ? 'Active calories as typed in.' : 'Active calories are a rough guess from your workout minutes.'}${rest ? '' : ' Add sex, age and height in Settings, and your weight in Progress, for the full picture.'}`;
+  $('energyNote').textContent = `${h.active ? 'Active calories from your watch or typed in.' : 'Active calories are a rough guess from your workout minutes.'}${rest ? '' : ' Add sex, age and height in Settings, and your weight in Progress, for the full picture.'}`;
+  const at = +localStorage.getItem('easysport-synced');
+  $('syncLast').textContent = at ? `Last sync: ${new Date(at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Run the shortcut first, then tap here.';
   for (const i of document.querySelectorAll('[data-h]')) if (document.activeElement !== i) i.value = h[i.dataset.h] ? Math.round(h[i.dataset.h] * 100) / 100 : '';
 }
 document.querySelectorAll('[data-h]').forEach(i => i.onchange = () => {
@@ -2504,6 +2515,57 @@ document.querySelectorAll('[data-h]').forEach(i => i.onchange = () => {
   if (v > 0 && v <= (i.max ? +i.max : Infinity)) (t.health ??= {})[k] = v; else if (t.health) delete t.health[k];
   if (t.health && !Object.keys(t.health).length) delete t.health;
   save(); render();
+});
+
+// ---------- watch sync: a Shortcut reads Apple Health and copies a short text; health.js reads that text
+const SYNCED = 'easysport-synced'; // UI state: when the last sync worked
+function takeHealth(p) {
+  const t = day(p.day), h = t.health ?? {};
+  for (const k of HEALTH) {
+    const v = p.h[k];
+    if (!(v > 0)) continue;
+    // day totals only grow, so an earlier run read later never lowers them
+    h[k] = ['steps', 'active', 'resting'].includes(k) ? Math.max(h[k] ?? 0, v) : v;
+  }
+  if (Object.keys(h).length) t.health = h;
+  if (p.h.weight) t.bw ??= p.h.weight; // a weight typed in by hand wins
+}
+function readWatch(text) {
+  const p = parseHealth(text);
+  if (!p || p.day > today() || !Object.values(p.h).some(v => v > 0)) return false;
+  takeHealth(p);
+  localStorage.setItem(SYNCED, Date.now());
+  save(); render();
+  toast(`Synced ${p.day === today() ? 'today' : shortDate(p.day)}: ${healthText(p.h) || 'done'}`);
+  return true;
+}
+function pasteSheet(why) {
+  openSheet(`${sheetHead('Paste from the shortcut')}<p class="sub">${why}</p>
+    <textarea id="syncText" rows="7" aria-label="Text from the shortcut" placeholder="coach sync&#10;steps: 8421"></textarea>
+    <p id="syncErr" class="sub" style="margin-top:8px" role="status"></p><button type="button" class="btn-block" data-s="ok" style="margin-top:12px">Read it</button>`, {
+    ok: () => { if (readWatch($('syncText').value)) closeSheet(); else $('syncErr').textContent = 'No health numbers found in that text.'; },
+  });
+}
+$('syncBtn').onclick = async () => {
+  let text;
+  try { text = await navigator.clipboard.readText(); } // iPhone shows its own small Paste button first
+  catch { return pasteSheet('EasySport could not read what you copied. Hold your finger in the box and choose Paste.'); }
+  if (!readWatch(text)) pasteSheet('What you copied has no health numbers. Run the shortcut, then paste its text here.');
+};
+const SYNC_TEXT = 'coach sync\nday: [Current Date]\nsteps: [Steps]\nactive: [Active]\nresting: [Resting]\nrhr: [Heart]\nstages: [Sleep, Value]\nstarts: [Sleep, Start Date]\ntimes: [Sleep, Duration]';
+$('syncHelp').onclick = () => openSheet(`${sheetHead('Set up the shortcut')}<p class="sub">Once, about 10 minutes. In the Shortcuts app tap +, name it “Watch sync” and add these actions in order. Allow Health access when asked.</p>
+  <ol class="how">
+    <li><b>Find Health Samples</b>: type Steps, Start Date is today, Source is your Apple Watch. The source stops the phone and watch counting twice.</li>
+    <li><b>Calculate Statistics</b>: Sum. Then <b>Set Variable</b>: Steps.</li>
+    <li>The same three actions with <b>Active Energy</b> (variable Active), then with <b>Resting Energy</b> (variable Resting).</li>
+    <li><b>Find Health Samples</b>: Resting Heart Rate, sort by Start Date, latest first, limit 1. <b>Set Variable</b>: Heart.</li>
+    <li><b>Find Health Samples</b>: Sleep, Start Date in the last 2 days, Source is your Apple Watch. <b>Set Variable</b>: Sleep.</li>
+    <li><b>Text</b>: paste the template below and swap each [bracket] for its variable. For Sleep, tap the variable and pick Value, Start Date or Duration. Set the format of Current Date and Start Date to ISO 8601, with time on.</li>
+    <li><b>Copy to Clipboard</b>: the text.</li>
+  </ol>
+  <pre id="syncTpl">${SYNC_TEXT}</pre><button type="button" class="ghost btn-block" data-s="copy">Copy the template</button>
+  <p class="sub" style="margin-top:16px">Every day: run the shortcut, come back here and tap Sync from watch. In the evening it has the full day; running it twice is fine.</p>`, {
+  copy: async b => { try { await navigator.clipboard.writeText(SYNC_TEXT); b.textContent = 'Copied'; } catch { b.textContent = 'Hold the text above to copy it'; } },
 });
 
 // ---------- settings bound by path: data-cfg="tg.kcal"
