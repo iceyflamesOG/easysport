@@ -1,0 +1,55 @@
+{
+ "provenance": {
+  "work": "Original render of our own mannequin",
+  "made_with": "tools/mannequin (Blender Cycles)",
+  "license": "Same as this app; no third-party pictures or footage",
+  "base_body": "MakeHuman / MPFB2 base mesh and joint weights, CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier)",
+  "attribution": "Not required. Credited here by choice."
+ },
+ "exercises": {
+  "bodyweight-squat": [
+   {
+    "view": "front",
+    "label": "Front",
+    "video": "bodyweight-squat-front.mp4",
+    "poster": "bodyweight-squat-front.webp",
+    "seconds": 3.33,
+    "bytes": 291411,
+    "poster_bytes": 10154,
+    "sha256": "17f221f74f89e31eb49b0c6653aaee406a822c11cb0af823d2a1b441b30bd59b",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
+   }
+  ],
+  "seated-knee-extension": [
+   {
+    "view": "front",
+    "label": "Front",
+    "video": "seated-knee-extension-front.mp4",
+    "poster": "seated-knee-extension-front.webp",
+    "seconds": 3.5,
+    "bytes": 209500,
+    "poster_bytes": 13420,
+    "sha256": "e153b3c3848fec065aee6a682a22b45adf3c5df446edf87bc12177f924c4cb53",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
+   },
+   {
+    "view": "side",
+    "label": "Side",
+    "video": "seated-knee-extension-side.mp4",
+    "poster": "seated-knee-extension-side.webp",
+    "seconds": 3.5,
+    "bytes": 209978,
+    "poster_bytes": 13020,
+    "sha256": "35c8aad9e7fcc4b5e8352c2efd30a153dbb6436bf4d47fce5642f4fec0c1a0c8",
+    "review": "Awaiting review by a qualified coach or physiotherapist"
+   }
+  ]
+ },
+ "pictures": [
+  "body-back.webp",
+  "body-front.webp",
+  "hero-legs.webp",
+  "hero-pull.webp",
+  "hero-push.webp"
+ ]
+}

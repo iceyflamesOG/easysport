@@ -2,15 +2,30 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = 'd6c190b5cd800b55';
+const VERSION = '9bf1d134389a8329';
 const FILES = {
-  "app.css": "e05ce0f06e9ce257",
-  "app.js": "b32210f9de0b7973",
+  "anatomy.js": "bad662eaf65146f3",
+  "app.css": "df6c4a49f8033beb",
+  "app.js": "e280d5b88532e856",
+  "exercises.js": "0805805173dec64d",
   "health.js": "0fcef778eb4f1f47",
-  "icon.png": "9488348e494ffefc",
-  "index.html": "67e0c146de51e41b",
-  "lib.js": "a762a862eb9b40ec",
-  "manifest.json": "d2630b38ca03ec5e",
+  "icon.png": "219f43f89e00e9cd",
+  "index.html": "73f19393a80ed110",
+  "lib.js": "f729d73f18f30431",
+  "library.js": "ab870bb4d4dd2759",
+  "manifest.json": "8c8dabec9bf8976f",
+  "media.js": "3de89ca8747aeef5",
+  "media/body-back.webp": "88219ca9945fddb3",
+  "media/body-front.webp": "4938bf9ee86c1c47",
+  "media/bodyweight-squat-front.webp": "385a95b23e7e4243",
+  "media/hero-legs.webp": "20db88cf6cc1b23a",
+  "media/hero-pull.webp": "34481f2c226e2745",
+  "media/hero-push.webp": "2e89ef24bbb26ae3",
+  "media/manifest.json": "d848c06d4bffa9db",
+  "media/seated-knee-extension-front.webp": "9f20febdcc4269f3",
+  "media/seated-knee-extension-side.webp": "67f1dd076d204fae",
+  "onboarding.js": "b0b0a26e44e2d2a0",
+  "plan.js": "5f196e4069da92b6",
   "store.js": "f1d26b586888c228"
 };
 // END RELEASE

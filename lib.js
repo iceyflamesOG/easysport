@@ -73,11 +73,16 @@ Russian Twist|abs|bodyweight|bw|Rotate from the ribs.
 Plank|abs|bodyweight|time|Straight line, glutes tight, breathe.
 Side Plank|abs|bodyweight|time|Elbow under the shoulder, hips high.
 Wrist Curl|forearms|dumbbell|w|Forearms supported. Full range.
-Farmer Carry|forearms|dumbbell|time|Stand tall, short steps.`.split('\n').map(l => { const [name, m, eq, kind, cue] = l.split('|'); return { k: name.toLowerCase(), name, m, eq, kind, cue }; });
+Farmer Carry|forearms|dumbbell|time|Stand tall, short steps.
+Sumo Deadlift|glutes|barbell|w|Wide stance, knees out, chest up. Push the floor apart.
+Step-Up|quads|dumbbell|w|Whole foot on the box. Stand up without pushing off the back leg.
+Bodyweight Squat|quads|bodyweight|bw|Keep your heels down.
+Bodyweight Standing Calf Raise|calves|bodyweight|bw|Rise over the ball of the foot, pause, lower slowly.
+Seated Knee Extension (No Machine)|quads|bodyweight|bw|Thigh stays on the seat. Straighten slowly, no kick.`.split('\n').map(l => { const [name, m, eq, kind, cue] = l.split('|'); return { k: name.toLowerCase(), name, m, eq, kind, cue }; });
 const LIB_BY = new Map(LIB.map(x => [x.k, x]));
 // EasySport's older names for the same exercise: they borrow the cue, and the library shows only the one you already use
 const ALIAS = { 'tricep pushdown': 'triceps pushdown', 'cable row': 'seated cable row', 'dips': 'triceps dip', 'bicep curl': 'dumbbell curl',
-  'lunge': 'walking lunge', 'dumbbell row': 'one-arm dumbbell row', 'calf raise': 'standing calf raise' };
+  'lunge': 'walking lunge', 'dumbbell row': 'one-arm dumbbell row', 'calf raise': 'standing calf raise', 'leg curl': 'lying leg curl' };
 // rep-range plans: 3 sets of 8-12, the weight goes up once every set reaches 12
 const PLANS = {
   "push / pull / legs": { Push: ["Bench Press", "Incline Dumbbell Press", "Dumbbell Shoulder Press", "Lateral Raise", "Triceps Pushdown"], Pull: ["Lat Pulldown", "Barbell Row", "Seated Cable Row", "Face Pull", "Dumbbell Curl"], Legs: ["Squat", "Romanian Deadlift", "Leg Press", "Seated Leg Curl", "Standing Calf Raise"] },

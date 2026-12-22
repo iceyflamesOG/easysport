@@ -9,81 +9,62 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="EasySport">
-<meta name="theme-color" content="#0B0B0D" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0D10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F4F6F8" media="(prefers-color-scheme: light)">
 <script>try { const t = localStorage.getItem('easysport-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#FFA33C" fill-opacity=".72"/><rect width="5" height="14" fill="#6B3E08" fill-opacity=".6"/></pattern></defs></svg>
 <header class="top">
-  <div style="flex:1;min-width:0"><div class="wordmark">EasySport<i aria-hidden="true"></i></div><span class="sub hello"><span id="hello"></span><span id="todayDate"></span></span></div>
-  <div class="row">
-    <button id="lvlChip" type="button" class="lvchip" data-go="athlete"></button>
-    <button id="gear" type="button" class="iconbtn" data-go="settings" aria-label="Settings"><i data-icon="settings"></i></button>
-    <button id="profBtn" type="button" class="iconbtn" data-show="athlete" data-go="athlete" aria-label="Profile"><i data-icon="user"></i></button>
-  </div>
-  <div class="xpline" aria-hidden="true"><i id="xpFill"></i></div>
+  <span class="wordmark"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><path d="M9 1h7L7 23H0zM25 1h7l-9 22h-7z"/></svg>EasySport</span>
+  <button id="gear" type="button" class="iconbtn plain" data-go="settings" aria-label="Settings"><i data-icon="settings" data-size="26"></i></button>
 </header>
 <div id="editBar" class="editbar" role="status" hidden><span id="editText"></span><button id="editDone" type="button">Done</button></div>
 
 <main>
-<section id="weekCard" data-tab="today" aria-label="This week">
-  <p class="label">This week</p>
-  <div class="weekrow">
-    <svg id="wkRing" class="ring" viewBox="0 0 120 120" width="88" height="88" role="img">
-      <circle class="track" cx="60" cy="60" r="50" stroke-width="10"/>
-      <circle id="wkFill" class="fill" cx="60" cy="60" r="50" stroke-width="10" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
-      <text id="wkText" x="60" y="70" text-anchor="middle" style="font-size:28px"></text>
-    </svg>
-    <div id="wkStats" class="mini"></div>
+<div class="pagehead" data-tab="today"><h1>Today</h1><p><span id="hello"></span><span id="todayDate"></span></p></div>
+<section id="woCard" class="hero" data-tab="today" aria-labelledby="woTitle">
+  <img id="woArt" alt="" width="400" height="400" hidden>
+  <div class="herotext">
+    <p id="woLabel" class="over"></p>
+    <h2 id="woTitle"></h2>
+    <p id="woSub" class="hsub"></p>
+    <p id="woMus" class="hsub"></p>
+    <p id="woRest" class="hsub" style="color:var(--accent-text);font-weight:600" hidden></p>
   </div>
-  <p id="wkMsg" class="sub msg"></p>
+  <div id="woBar" class="bar" role="img" hidden><i></i></div>
+  <div id="woTip" class="tip" hidden></div>
+  <button id="woBtn" type="button" class="btn-block big"></button>
+  <div id="woMore" class="herolinks"></div>
 </section>
+<div data-tab="today"><div id="bakTip" class="tip" style="margin:0 0 12px" hidden><span id="bakText"></span><div class="row"><button type="button" class="btn-sm" data-bak="go">Export backup</button><button type="button" class="btn-sm ghost" data-bak="later">Later</button></div></div></div>
 
 <!-- each card opens its screen; the quick-add button sits beside that button, not inside it -->
-<div class="targets" data-tab="today">
+<h2 class="sect c2" data-tab="today">Daily goals</h2>
+<div id="goalCards" class="targets" data-tab="today">
   <div class="card target">
     <button id="tWater" type="button" class="tbody" data-go="water">
-      <span class="label"><i data-icon="droplet"></i>Water</span>
-      <span class="tline">
-        <svg class="ring" viewBox="0 0 120 120" width="48" height="48" aria-hidden="true">
-          <circle class="track" cx="60" cy="60" r="50" stroke-width="14"/>
-          <circle id="hwFill" class="fill" cx="60" cy="60" r="50" stroke-width="14" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
-          <line id="hwTick" x1="60" y1="1" x2="60" y2="19" stroke="var(--text)" stroke-width="6" stroke-linecap="round" hidden/>
-        </svg>
-        <span class="stat"><span id="hwNum"></span> <span id="hwOk" class="okmark" hidden><i data-icon="check"></i></span><small id="hwOf"></small></span>
-      </span>
+      <span class="gline"><i data-icon="droplet" data-size="24"></i><span><b>Water</b><span class="gof"><span id="hwNum"></span> / <span id="hwOf"></span></span></span><span id="hwPct" class="gpct"></span></span>
+      <span class="bar"><i id="hwFill"></i></span>
     </button>
-    <button id="tilePlus" type="button" class="btn-sm btn-water" aria-label="Add a 200 ml glass of water">+200 ml</button>
+    <button id="tilePlus" type="button" aria-label="Add 200 ml of water">+200 ml</button>
   </div>
-  <div class="card target">
+  <div class="card target" id="protCard">
     <button id="tProtein" type="button" class="tbody" data-go="food">
-      <span class="label"><i data-icon="utensils"></i>Food</span>
-      <span class="tline">
-        <svg class="ring" viewBox="0 0 120 120" width="48" height="48" aria-hidden="true">
-          <circle class="track" cx="60" cy="60" r="50" stroke-width="14"/>
-          <circle id="hpFill" class="fill" cx="60" cy="60" r="50" stroke-width="14" transform="rotate(-90 60 60)" stroke-dasharray="314" stroke-dashoffset="314"/>
-        </svg>
-        <span class="stat"><span id="hpNum"></span> <span id="hpOk" class="okmark" hidden><i data-icon="check"></i></span><small id="hpOf"></small></span>
-      </span>
+      <span class="gline"><i data-icon="utensils" data-size="24"></i><span><b>Protein</b><span class="gof"><span id="hpNum"></span> / <span id="hpOf"></span></span></span><span id="hpPct" class="gpct"></span></span>
+      <span class="bar"><i id="hpFill"></i></span>
     </button>
-    <button id="tileP20" type="button" class="btn-sm" aria-label="Add 20 g protein">+20 g protein</button>
+    <button id="tileP20" type="button" aria-label="Add 20 g of protein">+20 g</button>
   </div>
 </div>
-
-<section id="woCard" class="wo c2" data-tab="today">
-  <p class="label"><i data-icon="dumbbell"></i><span id="woLabel">Workout</span></p>
-  <h3 id="woTitle" class="title"></h3>
-  <p id="woSub" class="sub"></p>
-  <div id="woBar" class="bar" hidden><i></i></div>
-  <div id="woTip" class="tip" hidden></div>
-  <button id="woBtn" type="button" class="btn-block"></button>
-</section>
-<div data-tab="today"><div id="bakTip" class="tip" style="margin:0 0 12px" hidden><span id="bakText"></span><div class="row"><button type="button" class="btn-sm" data-bak="go">Export backup</button><button type="button" class="btn-sm ghost" data-bak="later">Later</button></div></div>
-<button id="recBtn" type="button" class="slim" data-go="recovery"></button></div>
-
+<button id="weekCard" type="button" class="card weekbtn" data-tab="today">
+  <span class="gline"><i data-icon="calendar" data-size="26"></i><span><b>This week</b><span id="wkText" class="gof"></span></span><i data-icon="chevR" class="chev"></i></span>
+  <span class="bar"><i id="wkFill"></i></span>
+</button>
+<div data-tab="today"><button id="recBtn" type="button" class="slim" data-go="recovery"></button></div>
 <div class="duo" data-tab="today">
-  <button id="tileStreak" type="button" class="tile" data-go="history"></button>
+  <button id="tileStreak" type="button" class="tile" data-show2="history"></button>
   <button id="tileRecord" type="button" class="tile"></button>
 </div>
 
@@ -107,8 +88,8 @@
   </div>
 </section>
 
+<div class="pagehead" data-tab="food"><h1>Nutrition</h1><p id="proteinTitle"></p></div>
 <section data-tab="food">
-  <h2 id="proteinTitle">Food today</h2>
   <p><span id="kcalNum" class="stat"></span> <span id="kcalOf" class="sub"></span></p>
   <div id="kcalBar" class="bar" style="margin-top:10px"><i></i></div>
   <div id="macros" class="macros"></div>
@@ -121,11 +102,10 @@
   <button id="mealsAll" type="button" class="link sub" style="min-height:44px" hidden></button>
 </section>
 <section id="eatenCard" class="c2" data-tab="food">
-  <p class="label" style="margin:0">Eaten</p>
   <div id="meals"></div>
 </section>
-<section data-tab="food">
-  <p class="label">Protein</p>
+<section id="protSec" data-tab="food">
+  <p class="label">Protein quick add</p>
   <div class="row" style="gap:16px">
     <svg id="pRing" class="ring" viewBox="0 0 120 120" width="96" height="96" style="flex:none" role="img" aria-label="Protein progress">
       <circle class="track" cx="60" cy="60" r="50" stroke-width="10"/>
@@ -143,7 +123,7 @@
     <input id="pAmount" type="number" step="1" inputmode="numeric" placeholder="Custom amount (g)" aria-label="Custom amount in grams">
     <button type="submit" class="ghost" style="flex:none">Add</button>
   </form>
-  <p class="sub" style="margin-top:8px">Quick add, for days you don't log each food. It counts on top of the foods above.</p>
+  <p id="pSplit" class="sub" style="margin-top:8px"></p>
 </section>
 <section class="fold" data-tab="food"><details>
   <summary><span class="label">My foods</span><b id="myFoodsN"></b><i data-icon="chevR" class="chev"></i></summary>
@@ -176,8 +156,8 @@
   </div>
 </section>
 
+<div class="pagehead" data-tab="athlete"><h1>Profile</h1></div>
 <section id="athlete" data-tab="athlete">
-  <p class="label"><i data-icon="user"></i>Profile</p>
   <div class="row spread">
     <div style="min-width:0"><h2 id="athName" style="margin:0 0 4px;overflow-wrap:anywhere"></h2><div id="athRank" class="rank"></div><div id="athLevel" class="stat"></div></div>
     <span style="color:var(--accent-text)"><i data-icon="award" data-size="40"></i></span>
@@ -270,6 +250,18 @@
   <ul id="cardioList" style="margin-top:12px"></ul>
 </section>
 
+<div class="pagehead" data-tab="workout"><h1>Training</h1></div>
+<button id="libBtn" type="button" class="card libcard" data-tab="workout">
+  <img src="media/body-front.webp" alt="" width="54" height="118"><img src="media/body-back.webp" alt="" width="54" height="118">
+  <span><b>Library</b><span id="libCount" class="sub"></span><span class="sub">Muscle map, technique and demonstrations</span></span><i data-icon="chevR" class="chev"></i>
+</button>
+<div class="btngrid" data-tab="workout" style="margin-bottom:12px"><button id="trLog" type="button" class="ghost"><i data-icon="plus"></i> Log a workout</button><button id="progBtn" type="button" class="ghost" aria-expanded="false" aria-controls="progList"><i data-icon="list"></i> Programmes</button></div>
+<section id="planCard" data-tab="workout">
+  <h2 style="margin-bottom:4px">Your week</h2><p id="planSub" class="sub"></p>
+  <ul id="planList" class="plan" style="margin:8px 0 0"></ul>
+  <button id="planBtn" type="button" class="ghost btn-block" style="margin-top:12px"></button>
+</section>
+<section id="progList" class="progs off" data-tab="workout" style="margin-top:0"></section>
 <section data-tab="workout">
   <p class="label"><i data-icon="list"></i>Templates</p>
   <form id="tplForm" class="row" style="margin-bottom:12px">
@@ -278,14 +270,11 @@
   </form>
   <ul id="tplList"></ul>
   <button id="tplNew" type="button" class="ghost btn-block" style="margin-top:12px"><i data-icon="pencil"></i>Build a template</button>
-  <button id="progBtn" type="button" class="ghost btn-block" style="margin-top:8px" aria-expanded="false" aria-controls="progList"><i data-icon="plus"></i>Add a programme</button>
-  <div id="progList" class="progs" hidden></div>
 </section>
 
 <section class="c2" data-tab="workout">
-  <p class="label"><i data-icon="dumbbell"></i>Exercises</p>
+  <p class="label"><i data-icon="dumbbell"></i>Your exercises</p>
   <ul id="exList"></ul>
-  <button id="libBtn" type="button" class="ghost btn-block" style="margin-top:12px"><i data-icon="list"></i>Browse the library</button>
 </section>
 
 <section data-tab="workout">
@@ -294,53 +283,96 @@
   <p id="untagged" class="sub" style="margin-top:8px" hidden></p>
 </section>
 
-<section data-tab="exercise">
-  <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
-  <div class="row spread"><h2 id="exTitle" style="margin:0"></h2>
-    <button id="renameBtn" type="button" class="ghost btn-sm" style="flex:none"><i data-icon="pencil" data-size="16"></i> Rename</button></div>
-  <form id="renameForm" class="row" style="margin-top:12px" hidden>
-    <input id="renameName" aria-label="New exercise name" autocomplete="off" maxlength="60">
-    <button type="submit" style="flex:none">Save</button>
-  </form>
-  <div class="row" style="margin-top:12px">
-    <select id="exMuscle" aria-label="Muscle"></select><select id="exEquip" aria-label="Equipment"></select>
-  </div>
-  <p id="exCue" style="margin-top:12px" hidden></p>
-  <div id="exStats" class="chips" style="margin-top:12px"></div>
-  <p id="exStall" class="sub" style="margin-top:12px" hidden></p>
-  <div id="exSeg" class="seg" role="group" aria-label="Chart" style="margin-bottom:0"><button type="button" data-m="best">Best weight</button><button type="button" data-m="orm">Est. 1RM</button></div>
-  <p id="exChartLabel" class="label" style="margin:16px 0 8px"></p>
-  <div id="exChart"></div>
+<div class="pagehead" data-tab="library"><button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button><h1>Library</h1></div>
+<div data-tab="library">
+  <div id="pickBar" class="pickbar" hidden><span id="pickText"></span><button id="pickEnd" type="button" class="ghost btn-sm">Cancel</button></div>
+  <div class="search"><i data-icon="search" data-size="22"></i><input id="lbQ" type="search" placeholder="Search exercises" aria-label="Search by exercise, equipment or muscle" autocomplete="off" enterkeyhint="search"></div>
+  <div id="lbArea" class="chips scroll edge" role="group" aria-label="Body part"></div>
+  <div id="lbEq" class="chips scroll edge" role="group" aria-label="Equipment and lists"></div>
+</div>
+<section id="lbMap" data-tab="library" aria-labelledby="lbMapT">
+  <div class="row spread"><h2 id="lbMapT" style="margin:0">Explore muscles</h2><button id="lbList" type="button" class="ghost btn-sm" aria-expanded="false" aria-controls="lbNames">As a list</button></div>
+  <div id="lbBody" class="bodies"></div>
+  <p id="lbHint" class="sub" style="text-align:center">Tap a muscle to see its exercises.</p>
+  <div id="lbNames" class="chips" role="group" aria-label="Muscles" hidden></div>
 </section>
-<section class="c2" data-tab="exercise">
-  <p class="label">Targets</p>
-  <p id="exNext" class="sub" style="margin-bottom:12px"></p>
-  <form id="progForm">
-    <div class="mgrid" style="margin-top:0">
-      <label>Reps from<input name="min" type="number" min="1" max="999" inputmode="numeric"></label>
-      <label>Reps to<input name="max" type="number" min="1" max="999" inputmode="numeric"></label>
-      <label>Sets<input name="sets" type="number" min="1" max="30" inputmode="numeric"></label>
-      <label>Weight step (kg)<input name="inc" type="number" min="0.25" step="any" inputmode="decimal"></label>
-      <label>Rest (seconds)<input name="rest" type="number" min="5" max="900" inputmode="numeric"></label>
-      <label>Log as<select name="kind"><option value="w">Weight and reps</option><option value="bw">Bodyweight</option><option value="time">Seconds</option></select></label>
-    </div>
-    <label style="display:block;margin-top:8px">Weights on the machine (kg)<input name="grid" placeholder="Leave empty to use the step" autocomplete="off"></label>
-    <label style="display:block;margin-top:8px">Setup note<input name="note" maxlength="200" placeholder="Seat height, grip…" autocomplete="off"></label>
-    <button type="submit" class="ghost btn-block" style="margin-top:12px">Save targets</button>
-  </form>
-</section>
-<section data-tab="exercise">
-  <p class="label">Recent sessions</p>
-  <ul id="exRecent"></ul>
-</section>
+<div class="c2" data-tab="library">
+  <div class="row spread" style="min-height:44px"><p id="lbCount" class="sub" role="status"></p><button id="lbClear" type="button" class="link clear" hidden>Clear filters</button></div>
+  <div id="lbOut"></div>
+</div>
 
+<div class="exhd" data-tab="exercise">
+  <div class="row spread"><button type="button" class="iconbtn plain" data-back aria-label="Back"><i data-icon="arrowL" data-size="26"></i></button>
+    <button id="exFav" type="button" class="iconbtn plain"></button></div>
+  <h1 id="exTitle"></h1>
+  <p id="exMeta" class="sub"></p>
+</div>
+<div id="exView" class="viewer" data-tab="exercise"></div>
+<div class="c2" data-tab="exercise">
+  <div id="exLegend" class="legend"></div>
+  <div id="exTabs" class="seg tabsx" role="tablist" aria-label="About this exercise">
+    <button type="button" role="tab" id="xt-tech" data-xt="tech" aria-controls="xp-tech">Technique</button><button type="button" role="tab" id="xt-mus" data-xt="mus" aria-controls="xp-mus">Muscles</button><button type="button" role="tab" id="xt-hist" data-xt="hist" aria-controls="xp-hist">History</button>
+  </div>
+  <div id="xp-tech" role="tabpanel" aria-labelledby="xt-tech"></div>
+  <div id="xp-mus" role="tabpanel" aria-labelledby="xt-mus"></div>
+  <div id="xp-hist" role="tabpanel" aria-labelledby="xt-hist">
+    <section>
+      <p id="exNext" class="nextline"></p>
+      <p id="exSetup" class="sub" style="margin-top:4px" hidden></p>
+      <div id="exStats" class="chips" style="margin-top:12px"></div>
+      <p id="exStall" class="sub" style="margin-top:12px" hidden></p>
+      <div id="exSeg" class="seg" role="group" aria-label="Chart" style="margin-bottom:0"><button type="button" data-m="best">Best weight</button><button type="button" data-m="orm">Est. 1RM</button></div>
+      <p id="exChartLabel" class="label" style="margin:16px 0 8px"></p>
+      <div id="exChart"></div>
+    </section>
+    <section id="exRecentCard">
+      <p class="label">Recent sessions</p>
+      <ul id="exRecent"></ul>
+    </section>
+    <section>
+      <p class="label">Targets</p>
+      <form id="progForm">
+        <div class="mgrid" style="margin-top:0">
+          <label>Reps from<input name="min" type="number" min="1" max="999" inputmode="numeric"></label>
+          <label>Reps to<input name="max" type="number" min="1" max="999" inputmode="numeric"></label>
+          <label>Sets<input name="sets" type="number" min="1" max="30" inputmode="numeric"></label>
+          <label>Weight step (kg)<input name="inc" type="number" min="0.25" step="any" inputmode="decimal"></label>
+          <label>Rest (seconds)<input name="rest" type="number" min="5" max="900" inputmode="numeric"></label>
+          <label>Log as<select name="kind"><option value="w">Weight and reps</option><option value="bw">Bodyweight</option><option value="time">Seconds</option></select></label>
+        </div>
+        <label style="display:block;margin-top:8px">Weights on the machine (kg)<input name="grid" placeholder="Leave empty to use the step" autocomplete="off"></label>
+        <label style="display:block;margin-top:8px">Setup note<input name="note" maxlength="200" placeholder="Seat height, grip…" autocomplete="off"></label>
+        <button type="submit" class="ghost btn-block" style="margin-top:12px">Save targets</button>
+      </form>
+    </section>
+    <section>
+      <p class="label">Your labels</p>
+      <div class="row"><select id="exMuscle" aria-label="Muscle group for weekly sets"></select><select id="exEquip" aria-label="Equipment"></select></div>
+      <button id="renameBtn" type="button" class="ghost btn-block" style="margin-top:8px"><i data-icon="pencil" data-size="16"></i> Rename</button>
+      <form id="renameForm" class="row" style="margin-top:12px" hidden>
+        <input id="renameName" aria-label="New exercise name" autocomplete="off" maxlength="60">
+        <button type="submit" style="flex:none">Save</button>
+      </form>
+    </section>
+  </div>
+</div>
+<div class="stickyadd" data-tab="exercise"><button id="exAdd" type="button" class="btn-block big"></button></div>
+
+<div class="pagehead" data-tab="history"><h1>Progress</h1></div>
 <section data-tab="history">
+  <div id="calSeg" class="seg" role="group" aria-label="Show" style="margin:0 0 12px"><button type="button" data-c="week">Week</button><button type="button" data-c="month">Month</button></div>
   <div class="row spread">
     <button id="calPrev" type="button" class="iconbtn" aria-label="Previous month"><i data-icon="chevL"></i></button>
     <h2 id="calTitle" style="margin:0;font-size:17px"></h2>
     <button id="calNext" type="button" class="iconbtn" aria-label="Next month"><i data-icon="chevR"></i></button>
   </div>
   <div id="cal" class="cal"></div>
+</section>
+<section id="wkReport" data-tab="history">
+  <h2 id="wkGoal" style="font-size:17px;margin-bottom:8px"></h2>
+  <div class="bar" aria-hidden="true"><i id="wkBar"></i></div>
+  <div id="wkStats" class="mini" style="margin-top:16px"></div>
+  <p id="wkMsg" class="sub" style="margin-top:12px"></p>
 </section>
 
 <section data-tab="history" aria-live="polite">
@@ -379,16 +411,16 @@
 </details></section>
 <div data-tab="history"><button id="yearLink" type="button" class="slim"><i data-icon="calendar"></i>Year in review<i data-icon="chevR" class="chev"></i></button></div>
 
+<div class="pagehead" data-tab="settings"><button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button><h1>Settings</h1></div>
 <section data-tab="settings">
-  <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
-  <h2>Settings</h2>
-  <p class="label" style="margin-top:16px">Goals</p>
+  <p class="label">Goals</p>
   <ul>
     <li><label for="goal" class="set">Water goal (ml a day)</label><input id="goal" type="number" min="100" max="10000" step="50" inputmode="numeric" class="num"></li>
     <li><label for="goalTop" class="set">Water, up to (ml)</label><input id="goalTop" type="number" min="100" max="10000" step="50" inputmode="numeric" class="num" placeholder="—"></li>
     <li><label for="weekGoal" class="set">Workouts a week</label><input id="weekGoal" type="number" min="1" max="7" inputmode="numeric" class="num"></li>
     <li><span><label for="pGoal" class="set">Protein goal (g)</label><br><span id="pHint" class="sub"></span></span>
       <input id="pGoal" type="number" min="1" max="500" inputmode="numeric" class="num"></li>
+    <li><label for="cProt" class="set">Track protein</label><select id="cProt" data-cfg="prot" style="width:auto"><option value="">On</option><option value="off">Off</option></select></li>
     <li><label for="cKcal" class="set">Calories</label><input id="cKcal" data-cfg="tg.kcal" type="number" min="1" inputmode="numeric" class="num" placeholder="—"></li>
     <li><label for="cCarb" class="set">Carbs (g)</label><input id="cCarb" data-cfg="tg.carb" type="number" min="1" inputmode="numeric" class="num" placeholder="—"></li>
     <li><label for="cFat" class="set">Fat (g)</label><input id="cFat" data-cfg="tg.fat" type="number" min="1" inputmode="numeric" class="num" placeholder="—"></li>
@@ -423,8 +455,16 @@
     <li><label for="platesIn" class="set">Plates you have (kg)</label><input id="platesIn" style="width:170px" autocomplete="off"></li>
     <li><label for="cRest" class="set">Rest (seconds)</label><input id="cRest" data-cfg="rest" type="number" min="5" max="900" inputmode="numeric" class="num" placeholder="120"></li>
     <li><label for="cSound" class="set">Rest timer sound</label><select id="cSound" data-cfg="sound" style="width:auto"><option value="">On</option><option value="off">Off</option></select></li>
+    <li><label for="cEffort" class="set">Effort per set</label><select id="cEffort" data-cfg="effort" style="width:auto"><option value="">Off</option><option value="rir">Reps left (RIR)</option><option value="rpe">RPE</option></select></li>
     <li><label for="cEasy" class="set">Easy week every</label><select id="cEasy" data-cfg="easy.every" style="width:auto"><option value="">Off</option><option value="6">6 weeks</option><option value="8">8 weeks</option><option value="10">10 weeks</option><option value="12">12 weeks</option></select></li>
   </ul>
+</section>
+<section data-tab="settings">
+  <p class="label">Library</p>
+  <button id="medGym" type="button" class="ghost btn-block"></button>
+  <p id="medInfo" class="sub" style="margin:12px 0"></p>
+  <button id="medKeep" type="button" class="ghost btn-block" hidden>Keep the clips of my templates</button>
+  <button id="medClear" type="button" class="ghost btn-block" style="margin-top:8px" hidden>Remove kept clips</button>
 </section>
 <section data-tab="settings">
   <p class="label">Backup</p>
@@ -438,34 +478,26 @@
   <button id="recoverBtn" type="button" class="ghost btn-block" style="margin-top:12px" hidden></button>
 </section>
 
+<div class="pagehead" data-tab="setup" hidden><span class="wordmark" style="margin-bottom:20px"><svg viewBox="0 0 34 24" width="34" height="24" aria-hidden="true"><path d="M9 1h7L7 23H0zM25 1h7l-9 22h-7z"/></svg>EasySport</span><h1>Let's find your plan</h1><p>Five quick questions. Everything can be changed later.</p></div>
 <section data-tab="setup" hidden>
-  <h2 style="font-size:24px;margin-bottom:4px">Welcome to EasySport</h2>
-  <p class="sub">Set your goals. You can change them any time in Settings.</p>
   <form id="setupForm">
-    <label style="display:block;margin-top:16px">What's your name?<input id="suName" maxlength="40" autocomplete="given-name" placeholder="Optional"></label>
-    <ul style="margin:16px 0">
-      <li><label for="suWater" class="set">Water goal (ml a day)</label><input id="suWater" type="number" min="100" max="10000" step="50" inputmode="numeric" class="num" value="2000"></li>
-      <li><label for="suWeek" class="set">Workouts a week</label><input id="suWeek" type="number" min="1" max="7" inputmode="numeric" class="num" value="3"></li>
-      <li><label for="suProtein" class="set">Protein goal (g)</label><input id="suProtein" type="number" min="1" max="500" inputmode="numeric" class="num" value="140"></li>
-      <li><label class="check"><input id="suNoProtein" type="checkbox">Skip protein, I don't track it</label></li>
-    </ul>
-    <p class="label">Pick a programme</p>
-    <div id="suProgs" class="progs" role="radiogroup" aria-label="Programme"></div>
-    <button type="submit" class="btn-block" style="margin-top:16px;min-height:52px">Start</button>
+    <label style="display:block">Your name<input id="suName" maxlength="40" autocomplete="given-name" placeholder="Optional"></label>
+    <div id="suBody"></div>
   </form>
-  <div class="row spread" style="margin-top:8px">
+  <div class="row spread" style="margin-top:12px">
     <label for="importFile" class="btn ghost btn-sm" style="font-size:15px">Restore a backup</label>
-    <button id="setupSkip" type="button" class="link" style="min-height:44px;padding:0 8px;color:var(--muted)">Skip</button>
+    <button id="setupSkip" type="button" class="link" style="min-height:44px;padding:0 8px;color:var(--muted)">Skip for now</button>
   </div>
 </section>
 
 </main>
 
-<nav class="tabs">
-  <button type="button" data-show="today"><i data-icon="home" data-size="22"></i>Today</button>
-  <button type="button" data-show="workout"><i data-icon="dumbbell" data-size="22"></i>Training</button>
-  <button type="button" data-show="food"><i data-icon="utensils" data-size="22"></i>Food</button>
-  <button type="button" data-show="history"><i data-icon="chart" data-size="22"></i>Progress</button>
+<nav class="tabs" aria-label="Main">
+  <button type="button" data-show="today"><i data-icon="calendar" data-size="24"></i>Today</button>
+  <button type="button" data-show="workout"><i data-icon="barbell" data-size="24"></i>Training</button>
+  <button type="button" data-show="food"><i data-icon="apple" data-size="24"></i>Nutrition</button>
+  <button type="button" data-show="history"><i data-icon="bars" data-size="24"></i>Progress</button>
+  <button type="button" data-show="athlete"><i data-icon="user" data-size="24"></i>Profile</button>
 </nav>
 <div class="snacks">
   <div id="saveErr" class="undo err" role="alert" hidden><span>Not saved yet. Your last changes are only on this screen.</span><span><button type="button" data-err="retry">Retry</button><button type="button" data-err="export">Export</button></span></div>
@@ -477,6 +509,9 @@
 <dialog id="sheet"><div id="sheetBody"></div></dialog>
 
 <script src="lib.js"></script>
+<script src="exercises.js"></script>
+<script src="anatomy.js"></script>
+<script src="media.js"></script>
 <script src="store.js"></script>
 <script src="health.js"></script>
 <script type="module" src="app.js"></script>
