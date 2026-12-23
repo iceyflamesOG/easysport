@@ -1,0 +1,35 @@
+const { serve,profile,ok,run,day }=require('./helper.cjs');
+const {seeds}=require('./seeds.cjs');
+run(async browser=>{
+ const server=await serve(),seed=seeds.empty();
+ const routine=name=>({name,note:'',plans:{[day(-60)]:127},checks:{}});
+ seed.habits={h000001:routine('Walk'),h000002:routine('Stretch')};
+ for(let i=1;i<=24;i++)seed.habits.h000001.checks[day(-2*i)]=0;
+ const c=await profile(browser,server.url,{seed}),p=await c.go();
+ const score=async n=>(await p.textContent('.habitXP summary')).includes(n+' XP');
+ const buttons=p.locator('.habitLine [data-check]');
+ ok('24 nonconsecutive days',await score(340));
+ ok('one day to milestone',(await p.textContent('.habitMilestone')).includes('1 day'));
+ await buttons.first().click();
+ ok('day 25 awards 10 plus 25',await score(375));
+ await buttons.last().click();
+ ok('second habit no duplicate',await score(375));
+ await buttons.first().click();
+ ok('another check keeps daily credit',await score(375));
+ await buttons.last().click();
+ ok('correcting last entry reverses bonus',await score(340));
+ await buttons.first().click();await p.waitForTimeout(300);
+ await p.reload();await p.waitForSelector('body.ready');
+ ok('no duplicate on reload',await score(375));
+ await p.click('#rankChip');
+ ok('habit XP levels up Isaac',await p.textContent('#athLevel')==='Level 2' && (await p.textContent('#athBar')).includes('375 XP'));
+ ok('profile breakdown reconciles',(await p.textContent('#xpList')).includes('5 × 25 = 125'));
+ const result=await p.evaluate(async()=>{
+   const {habitProgress}=await import('./habits.js');
+   const h={a:{checks:{'2025-12-01':0,'2025-12-02':0,'2025-12-03':0,'2025-12-04':0,'2026-01-03':0,'2026-01-05':0}}};
+   return habitProgress(h,'2026-01-04','2026-01-01','2026-12-31');
+ });
+ ok('year boundary and future exclusions',result.xp===35&&result.count===1);
+ ok('no browser errors',!c.errors.length,c.errors);
+ await c.close();server.close();
+});

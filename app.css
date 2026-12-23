@@ -531,3 +531,8 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 .habitWeek {margin:12px 0;border-top:1px solid var(--line)}
 #habitDialog .btn-block {margin-top:10px;overflow-wrap:anywhere}
 #habitDialog button:disabled {opacity:.45}
+.habitXP summary {cursor:pointer;padding:12px 0;color:var(--accent-text);font-size:14px;font-weight:650}
+.habitMilestone {display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:13px;color:var(--muted)}
+.habitMilestone span {display:flex;gap:4px;flex:1}
+.habitMilestone i {flex:1;height:6px;border-radius:4px;background:var(--track)}
+.habitMilestone .earned {background:var(--accent)}

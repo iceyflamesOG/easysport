@@ -19,7 +19,24 @@ const due=(h,d)=>!!(schedule(h,d) & (1<<((new Date(d+'T12:00').getDay()+6)%7)));
 const summary=mask=>mask===127?'Every day':mask===31?'Weekdays':mask===96?'Weekends':
   days.filter((_,i)=>mask & (1<<i)).map(d=>d.slice(0,3)).join(', ');
 
-export function setupHabits({$,data,esc,uid,today,cur,shortDate,monday,addDays,save,render}) {
+export const habitPoints = { daily:10, bonus:25, interval:5 };
+
+// Count each local date once, including archived routines and corrected history.
+// A bonus belongs to the date it was reached, even across a year boundary.
+export function habitProgress(items, now, from='0', to='9999') {
+  const dates=new Set();
+  for(const h of Object.values(items??{})){
+    for(const d of Object.keys(h.checks)) if(d<=now && d<=to) dates.add(d);
+  }
+  let before=0;
+  for(const d of dates) if(d<from) before++;
+  const {daily,bonus,interval}=habitPoints;
+  const count=dates.size-before;
+  const bonuses=Math.floor(dates.size/interval)-Math.floor(before/interval);
+  return {count,bonuses,xp:count*daily+bonuses*bonus,remaining:interval-dates.size%interval};
+}
+
+export function setupHabits({$,data,esc,uid,today,cur,shortDate,monday,addDays,save,render,rewards}) {
   const card=$('habitCard'), dialog=$('habitDialog');
   let week, editing, mode;
   const items=()=>Object.entries(data.habits??{});
@@ -28,10 +45,16 @@ export function setupHabits({$,data,esc,uid,today,cur,shortDate,monday,addDays,s
   function dashboard() {
     const d=cur(), list=items(), rows=list.filter(([,h])=>due(h,d)||(schedule(h,d)&&checked(h,d)));
     const total=rows.filter(([,h])=>checked(h,d)).length;
+    const progress=habitProgress(data.habits,today());
+    const {daily,bonus,interval}=habitPoints;
     const oldFocus=card.contains(document.activeElement)?document.activeElement?.dataset.check:null;
     card.innerHTML=`<div class="row spread"><h2>Habits</h2><button class="ghost" data-add>＋ Add</button></div>
       <div class="sub" aria-live="polite">${rows.length?`${total} of ${rows.length} done · ${d===today()?'Today':shortDate(d)}`:list.length?'Nothing scheduled for '+shortDate(d):'Track creatine, vitamins or your own routine.'}</div>
       ${rows.length?`<div class="bar"><i style="width:${100*total/rows.length}%"></i></div>`:''}
+      ${list.length?`<details class="habitXP"><summary>Isaac · ${progress.xp.toLocaleString('en-US')} XP from habits</summary>
+        <p class="sub">Earn ${daily} XP once per day and ${bonus} extra XP every ${interval} active days. Missed days never reset your progress.</p></details>
+        <div class="habitMilestone" role="status"><span aria-hidden="true">${days.slice(0,interval).map((_,i)=>`<i class="${i<interval-progress.remaining?'earned':''}"></i>`).join('')}</span>
+        ${progress.remaining} ${progress.remaining===1?'day':'days'} to +${bonus} XP</div>`:''}
       ${rows.map(([id,h])=>{
         const on=checked(h,d),stamp=h.checks[d];
         const time=on && stamp && new Date(stamp).toLocaleDateString('en-CA')===d ?
@@ -130,8 +153,10 @@ export function setupHabits({$,data,esc,uid,today,cur,shortDate,monday,addDays,s
       if(checked(h,d))delete h.checks[d];
       else if(due(h,d))h.checks[d]=d===today()?Date.now():0;
       else return;
+      const added=checked(h,d);
       const scroll=dialog.scrollTop;
       save();render();
+      if(added)rewards();
       if(dialog.open){
         dialog.scrollTop=scroll;
         dialog.querySelector(`[data-check="${b.check}"][data-date="${d}"]`)?.focus({preventScroll:true});

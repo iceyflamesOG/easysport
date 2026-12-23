@@ -1,4 +1,4 @@
-import { setupHabits, validHabits } from "./habits.js";
+import { setupHabits, validHabits, habitProgress, habitPoints } from "./habits.js";
 import { rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
@@ -355,7 +355,8 @@ function tally(prs, from = '0', to = '9999') {
   }
   n.ckm = Math.round(n.ckm * 10) / 10;
   n.kg = Math.round(n.kg); // 2.5 kg plates leave halves; shown as whole kg
-  n.xp = n.w * 100 + n.r * 75 + n.g * 25 + n.p * 25 + n.k * 250;
+  n.habits = habitProgress(data.habits, today(), from, to);
+  n.xp = n.habits.xp + n.w * 100 + n.r * 75 + n.g * 25 + n.p * 25 + n.k * 250;
   n.weeks = weeks;
   return n;
 }
@@ -821,7 +822,8 @@ function render() {
     $('athLevel').textContent = `Level ${lv}`;
     $('athBar').innerHTML = bar + `<p class="sub" style="margin-top:8px">${st.xp.toLocaleString('en-US')} XP · ${(lvTo - st.xp).toLocaleString('en-US')} to level ${lv + 1}</p>`;
     $('xpList').innerHTML = [['Workouts', st.w, 100], ['Records beaten', st.r, 75], ['Water-goal days', st.g, 25],
-      ['Protein-goal days', st.p, 25], ['Weekly goals hit', st.k, 250]].map(([k, c, p]) =>
+      ['Protein-goal days', st.p, 25], ['Weekly goals hit', st.k, 250],
+      ['Habit days', st.habits.count, habitPoints.daily], ['Consistency bonuses', st.habits.bonuses, habitPoints.bonus]].map(([k, c, p]) =>
       `<li><span>${k}</span><span class="sub">${c} × ${p} = <b style="color:var(--text)">${(c * p).toLocaleString('en-US')}</b></span></li>`).join('');
     const at = attributes(st);
     $('attrCard').classList.toggle('off', !at.length);
@@ -2207,7 +2209,7 @@ const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logge
     }
     openEx = x; addOpen = false; exOpen = null; resetForm(); render(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
   } });
-const renderHabits = setupHabits({ $, data, esc, uid, today, cur, shortDate, monday, addDays, save, render });
+const renderHabits = setupHabits({ $, data, esc, uid, today, cur, shortDate, monday, addDays, save, render, rewards });
 const renderIsaac = setupIsaac({ $, show, render });
 const plan = setupPlan({ $, esc, icon, data, cap, plural, today, addDays, monday, CARDIO, shares, worked, save, render, openSheet, closeSheet, sheetHead, choice, toast, num, start: startTemplate,
   openDay: d => { calDay = d; calWeek = monday(d); show('history'); } });
