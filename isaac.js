@@ -5,6 +5,12 @@ export const ranks = [[1,'Rookie'],[10,'Bronze'],[20,'Silver'],[30,'Gold'],[40,'
 export const tier = level => ranks.reduce((best,[min],i) => level >= min ? i : best, 0);
 export const rankOf = level => ranks[tier(level)][1];
 
+const armorLock = `<svg class="armorLock" aria-hidden="true" viewBox="0 0 24 24" fill="none">
+  <path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="white" stroke-width="2.4"/>
+  <rect x="4" y="9" width="16" height="13" rx="3.5" fill="white"/>
+  <path d="M12 14v3" stroke="#15181e" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`;
+
 function portrait(i, rear=false, helmet=false) {
   const x = [230,633,1034,1435][i%4];
   let file = 1 + (i>=4 ? 1 : 0) + (rear ? 2 : 0);
@@ -119,7 +125,8 @@ export function setupIsaac({$,show,render}) {
         picker.dataset.key=key;
         picker.innerHTML=`<button data-suit="auto" aria-pressed="${picked==='auto'}">Auto · Highest unlocked</button>`+
           ranks.map(([level,name],i)=>`<button data-suit="${i}" aria-pressed="${picked===String(i)}" ${i>peak?'disabled':''}>
-          ${portrait(i,false,true)}<b>${name}</b><small>${i>peak?'Lv '+level:'Unlocked'}</small></button>`).join('');
+          <span class="armorThumb">${portrait(i,false,true)}${i>peak?armorLock:''}</span>
+          <b>${name}</b><small>${i>peak?'<span class="sr">Locked until level </span><span aria-hidden="true">Lv </span>'+level:'Unlocked'}</small></button>`).join('');
       }
     }
     if (!$('isaacMap').hidden || !$('mapJump').hidden){

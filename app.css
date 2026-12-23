@@ -555,8 +555,12 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 #suitChoices button {display:grid;justify-items:center;gap:4px;padding:10px 0;background:var(--raise);color:var(--text);font-size:14px;border:2px solid transparent}
 #suitChoices button:first-child {grid-column:1/-1}
 #suitChoices button[aria-pressed=true] {border-color:var(--accent)}
-#suitChoices svg {width:48px;height:48px;border-radius:50%;overflow:hidden}
+.armorThumb {display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#101218}
+.armorThumb svg {grid-area:1/1}
+.armorThumb .isaacPortrait {width:48px;height:48px;overflow:hidden}
+#suitChoices :disabled .isaacPortrait {filter:blur(3px) brightness(.65);transform:scale(1.12)}
+.armorLock {position:relative;width:22px;height:22px;filter:drop-shadow(0 1px 3px #000b)}
 #suitChoices small {font-weight:400}
-#suitChoices button:disabled {opacity:.68}
+#suitChoices button:disabled {opacity:1;color:var(--muted);-webkit-text-fill-color:currentColor}
 #suitClose {min-width:44px}
 #isaacFigure.rear:after {bottom:1.6%}
