@@ -11,6 +11,8 @@ const armorLock = `<svg class="armorLock" aria-hidden="true" viewBox="0 0 24 24"
   <path d="M12 14v3" stroke="#15181e" stroke-width="2.5" stroke-linecap="round"/>
 </svg>`;
 
+export const rankHelmet = level => portrait(tier(level), false, true);
+
 function portrait(i, rear=false, helmet=false) {
   const x = [230,633,1034,1435][i%4];
   let file = 1 + (i>=4 ? 1 : 0) + (rear ? 2 : 0);
