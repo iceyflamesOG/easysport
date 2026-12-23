@@ -227,8 +227,18 @@
 <div data-tab="log"><button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button></div>
 <section id="logCard" data-tab="log">
   <p class="label"><i data-icon="dumbbell"></i><span id="logLabel"></span></p>
-  <ul id="todayList"></ul>
+  <button id="sessionNow" type="button" aria-controls="todayList" hidden>
+    <span id="sessionArt" aria-hidden="true"></span>
+    <span class="sessionCopy">
+      <span class="over" id="sessionStage"></span>
+      <strong id="sessionExercise"></strong>
+      <span id="sessionTarget"></span>
+    </span>
+    <span class="sessionCount"><span id="sessionSets"></span><span id="sessionPct"></span></span>
+    <span class="bar"><i id="sessionFill"></i></span>
+  </button>
   <div id="doneCard" class="donecard" role="status" hidden></div>
+  <ul id="todayList"></ul>
 </section>
 <section class="c2" data-tab="log">
   <button id="addBtn" type="button" class="ghost btn-block" aria-expanded="false" aria-controls="addPanel"><i data-icon="plus"></i>Add exercise</button>
@@ -550,7 +560,7 @@
   <div id="updBar" class="undo" role="status" hidden><span>A new version is ready</span><button id="updBtn" type="button">Update</button></div>
   <div id="toast" class="toast" role="status"></div>
   <div id="undo" class="undo" role="status"></div>
-  <div id="rest" role="timer" aria-live="off" hidden><span id="restText"></span><span><button type="button" data-r="30">+30 s</button><button type="button" data-r="0">Skip</button></span></div>
+  <div id="rest" role="timer" aria-live="off" hidden><button type="button" id="restText" aria-description="Jump to the next set"></button><span><button type="button" data-r="30">+30 s</button><button type="button" data-r="0">Skip</button></span></div>
 </div>
 <dialog id="suitPicker" aria-labelledby="suitHeading"><div class="row spread"><h2 id="suitHeading">Isaac armor</h2><button class="ghost" id="suitClose" aria-label="Close">✕</button></div><p class="sub" id="armorCount"></p><div id="suitChoices"></div></dialog>
 <dialog id="habitDialog" aria-labelledby="habitTitle"></dialog>

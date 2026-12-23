@@ -737,3 +737,35 @@ section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
   #isaacFigure .isaacPortrait {animation:armorReveal .26s ease-out}
   @keyframes armorReveal {from {opacity:.55;transform:translateY(4px)}}
 }
+
+/* Workout log */
+#logCard {border-radius:20px}
+#sessionNow,#doneCard {background:radial-gradient(ellipse at 90% 0,color-mix(in srgb,var(--fill) 15%,transparent),transparent 72%),var(--raise);border-radius:16px;margin:0 0 12px;color:var(--text);border:1px solid var(--line);padding:14px}
+#sessionNow {display:grid;grid-template-columns:minmax(0,1fr) 32%;gap:10px;width:100%;text-align:left;font-weight:400}
+.sessionCopy {display:grid;align-content:center;gap:4px;overflow-wrap:anywhere}
+#sessionStage {color:var(--accent-text);font-size:11px;letter-spacing:.1em}
+#sessionExercise {font-size:clamp(20px,5.6vw,27px);line-height:1.13;letter-spacing:-.04em}
+#sessionTarget {font-weight:600;font-size:15px}
+#sessionArt {grid-area:1/2;display:grid;place-items:center;min-width:0}
+#sessionArt svg:not(.ic) {width:100%;height:94px;display:block}
+#sessionArt .zone {mix-blend-mode:hard-light;opacity:.87}
+.sessionCount,#sessionNow .bar {grid-column:1/-1}
+.sessionCount {display:flex;justify-content:space-between;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#sessionPct {color:var(--accent-text);font-weight:700}
+#sessionNow .bar {height:5px}
+#todayList .nextSet {border-radius:10px;background:color-mix(in srgb,var(--fill) 9%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--fill) 9%,var(--card))}
+#todayList .nextSet>span:first-child,#todayList .nextSet .dot {color:var(--accent-text);font-weight:700}
+#todayList .nextSet .dot {border-color:var(--accent-text)}
+#todayList [aria-current] .exhead>span:last-child {color:var(--accent-text);font-weight:650}
+#rest {background:linear-gradient(to right,var(--fill) var(--remaining,0%),transparent 0) left bottom / 100% 3px no-repeat,var(--card)}
+#doneCard {scroll-margin-top:16px;border-color:var(--accent-text)}
+.finishHead {display:flex;align-items:center;gap:12px}
+.finishSeal {display:block;flex:none;width:52px;height:52px;border-radius:50%;border:2px solid var(--fill);background:#101218;overflow:hidden}
+.finishSeal svg {width:100%;height:100%}
+.finishHead b {display:flex;gap:4px;align-items:center;letter-spacing:-.025em;font-size:18px}
+.finishStats {margin:16px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:12px;color:var(--muted);text-align:center}
+.finishStats div+div {border-left:1px solid var(--track)}
+#doneCard .finishStats b {font-size:clamp(16px,4.6vw,22px);display:block;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#doneCard .next {overflow-wrap:anywhere}
+#rest #restText {padding:0 4px 0 0;text-align:left;color:var(--accent-text);font-variant-numeric:tabular-nums}
+#rest>span {display:flex;flex:none}
