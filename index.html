@@ -102,20 +102,29 @@
 </section>
 
 <div class="pagehead" data-tab="food"><h1>Nutrition</h1><p id="proteinTitle"></p></div>
-<section data-tab="food">
-  <p><span id="kcalNum" class="stat"></span> <span id="kcalOf" class="sub"></span></p>
-  <div id="kcalBar" class="bar" style="margin-top:10px"><i></i></div>
-  <div id="macros" class="macros"></div>
+<section id="fuel" data-tab="food">
+  <div class="energy">
+    <div class="calorieDial">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle id="kcalArc" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" transform="rotate(-90 60 60)"/></svg>
+      <b id="kcalNum"></b><span id="kcalOf"></span>
+    </div>
+    <div class="energyInfo"><span class="over">Energy</span><strong id="kcalTotal"></strong><span id="kcalTarget" class="sub"></span></div>
+  </div>
+  <div id="macros" class="macros">
+    <div><span>Protein</span><b></b><div class="bar"><i></i></div></div>
+    <div><span>Carbs</span><b></b><div class="bar"><i></i></div></div>
+    <div><span>Fat</span><b></b><div class="bar"><i></i></div></div>
+  </div>
   <button id="foodAdd" type="button" class="btn-block" style="margin-top:16px"><i data-icon="plus"></i>Add food</button>
   <button id="foodCopy" type="button" class="ghost btn-block" style="margin-top:8px" hidden>Copy the day before</button>
+</section>
+<section id="eatenCard" class="c2" data-tab="food">
+  <div id="meals"></div>
 </section>
 <section data-tab="food">
   <div class="row spread"><p class="label" style="margin:0"><i data-icon="utensils"></i>My meals</p><button id="mealNew" type="button" class="ghost btn-sm">New meal</button></div>
   <ul id="myMeals" style="margin-top:4px"></ul>
   <button id="mealsAll" type="button" class="link sub" style="min-height:44px" hidden></button>
-</section>
-<section id="eatenCard" class="c2" data-tab="food">
-  <div id="meals"></div>
 </section>
 <section id="protSec" data-tab="food">
   <p class="label">Protein quick add</p>
@@ -387,8 +396,14 @@
 <section id="wkReport" data-tab="history">
   <h2 id="wkGoal" style="font-size:17px;margin-bottom:8px"></h2>
   <div class="bar" aria-hidden="true"><i id="wkBar"></i></div>
+  <p id="wkMsg" class="sub"></p>
+  <div id="trendMode" class="seg" role="group" aria-label="Weekly chart metric">
+    <button type="button" data-metric="sets">Sets</button><button type="button" data-metric="min">Cardio min</button>
+  </div>
+  <div class="trendKey"><span id="trendCurrent"></span><span id="trendPrevious"></span></div>
+  <div id="weekPlot" role="img"></div>
   <div id="wkStats" class="mini" style="margin-top:16px"></div>
-  <p id="wkMsg" class="sub" style="margin-top:12px"></p>
+
 </section>
 
 <section data-tab="history" aria-live="polite">
@@ -417,7 +432,7 @@
 
 <section id="isaacMap" data-tab="history">
   <h2 id="mapHeading" tabindex="-1">Muscle map</h2>
-  <p class="sub">Last 7 days · Tap a muscle or select it below.</p>
+  <p class="sub">Last 7 days · Tap Isaac or choose a muscle below.</p>
   <div class="isaacModes"><button type="button" data-mode="recovery">Recovery estimate</button><button type="button" data-mode="training">Training</button></div>
   <div id="isaacBodies"></div><div id="isaacLegend"></div>
   <select id="isaacMuscle" aria-label="Muscle group"></select>
