@@ -18,6 +18,17 @@ run(async browser=>{
  ok('training changes the legend',(await p.textContent('#isaacLegend')).includes('Supporting'));
  await p.click('#rankChip');
  ok('unearned armor stays locked',await p.locator('#suitChoices [data-suit="8"]').evaluate(o=>o.disabled));
+ const xp=p.locator('summary').filter({hasText:'XP breakdown'});
+ const badges=p.locator('summary').filter({hasText:'Achievements'});
+ ok('both profile sections start closed',await p.isHidden('#xpList')&&await p.isHidden('#badgeWall'));
+ await xp.click();
+ ok('XP opens alone',await p.isVisible('#xpList li')&&await p.isHidden('#badgeWall'));
+ await badges.click();
+ ok('both can open',await p.isVisible('#xpList')&&await p.isVisible('#badgeWall'));
+ await xp.click();
+ ok('XP closes independently',await p.isHidden('#xpList')&&await p.isVisible('#badgeWall'));
+ await badges.press('Enter');
+ ok('keyboard closes achievements',await p.isHidden('#badgeWall'));
  await p.click('#isaacSide');
  ok('rear portrait',/rear/.test(await p.getAttribute('#isaacFigure','aria-label')));
  await c.close();

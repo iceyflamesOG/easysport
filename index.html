@@ -181,14 +181,14 @@
   <p class="label"><i data-icon="chart"></i>Attributes</p>
   <div id="attrList"></div>
 </section>
-<section class="c2" data-tab="athlete">
-  <p class="label">XP breakdown</p>
-  <ul id="xpList"></ul>
-</section>
-<section data-tab="athlete">
-  <p class="label"><i data-icon="award"></i>Achievements</p>
-  <div id="badgeWall" class="badges"></div>
-</section>
+<section class="fold c2" data-tab="athlete"><details>
+  <summary><span class="label">XP breakdown</span><i data-icon="chevR" class="chev"></i></summary>
+  <ul id="xpList" style="margin-top:12px"></ul>
+</details></section>
+<section class="fold" data-tab="athlete"><details>
+  <summary><span class="label"><i data-icon="award"></i>Achievements</span><i data-icon="chevR" class="chev"></i></summary>
+  <div id="badgeWall" class="badges" style="margin-top:12px"></div>
+</details></section>
 
 <section id="year" data-tab="year">
   <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
