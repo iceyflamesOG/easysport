@@ -158,7 +158,7 @@ export function workoutArt(kind, exercises, lookup, equipped) {
     main.has(m)||help.has(m) ? `<path class="zone" data-target="${m}" fill="${main.has(m)?'#ff394b':'#ff912e'}" d="${d}"/>`:'').join('');
   const trim=['#77808b','#d58d61','#e1e6ef','#ffcb50','#8af1ef','#3f9fff','#b074ff','#ff3548','#edbf54'][equipped];
   const crest=rear?'M150 46Q151 13 190 13T230 46L229 52Q190 39 151 52Z':'M150 51Q151 13 190 13T230 51Z';
-  return `<svg viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMin meet" data-view="${side}">
+  return `<svg viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMin meet" data-region="${legs ? upper ? 'full' : 'lower' : 'upper'}" data-view="${side}">
     <defs><clipPath id="trainingCrop"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs>
     <g clip-path="url(#trainingCrop)"><image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
     <path d="${crest}" class="zone" fill="${trim}"/>
