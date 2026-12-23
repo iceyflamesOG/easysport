@@ -644,21 +644,52 @@ function artFor(L) {
   return HEROES.includes(k) ? k : "";
 }
 // one week in numbers, against the week before; only what was logged
+let trendMetric = 'sets';
+$('trendMode').onclick = e => {
+  const button = e.target.closest('[data-metric]');
+  if (!button) return;
+  trendMetric = button.dataset.metric;
+  weekReport(records());
+};
+function weeklyPlot(a,b,now) {
+  const current = a.daily.map(d => d[trendMetric]), previous = b.daily.map(d => d[trendMetric]);
+  const max = Math.max(1,...current,...previous);
+  for (const button of $('trendMode').children) button.setAttribute('aria-pressed',button.dataset.metric===trendMetric);
+  const label = trendMetric==='sets' ? 'sets' : 'min';
+  $('trendCurrent').textContent = (now ? 'This week' : 'Selected week')+' · '+int(a[trendMetric])+' '+label;
+  $('trendPrevious').textContent = 'Previous · '+int(b[trendMetric])+' '+label;
+  const descriptions = [];
+  const plot = current.map((v,i) => {
+    const day = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i];
+    const future = addDays(calWeek,i)>today();
+    descriptions.push(day+' '+(future ? 'upcoming' : int(v))+' vs '+int(previous[i]));
+    return `<div><b>${future ? '–' : int(v)}</b><div class="pair"><i style="height:${100*v/max}%"></i><i style="height:${100*previous[i]/max}%"></i></div>${day}</div>`;
+  }).join('');
+  if ($('weekPlot').innerHTML !== plot) $('weekPlot').innerHTML = plot;
+  $('weekPlot').setAttribute('aria-label',label+' by day compared with previous week. '+descriptions.join(', '));
+}
 function weekReport(prs) {
   $('wkReport').classList.toggle('off', !calWeek);
   if (!calWeek) return;
   const sum = mon => {
-    const o = { w: 0, sets: 0, kg: 0, recs: 0, min: 0, km: 0, water: 0, prot: 0 };
-    for (let i = 0; i < 7; i++) { const d = addDays(mon, i), x = data.days[d]; if (!x || d > today()) continue; if (worked(x)) o.w++; if (waterHit(d)) o.water++; if (protOf(x) >= (x.pg ?? pGoal())) o.prot++;
-      for (const e of x.ex) if (lifted(e)) { o.sets += Math.min(e.done ?? e.sets, e.sets); o.kg += vol(e); if (prs.has(e) && !prs.firsts.has(e)) o.recs++; }
-      for (const c of x.cardio ?? []) { o.min += c.min; o.km += c.km ?? 0; } }
+    const o = { daily: [], w: 0, sets: 0, kg: 0, recs: 0, min: 0, km: 0, water: 0, prot: 0 };
+    for (let i = 0; i < 7; i++) { const d = addDays(mon, i), x = data.days[d];
+      const daily = {sets:0,min:0};
+      o.daily.push(daily);
+      if (!x || d > today()) continue;
+      if (worked(x)) o.w++; if (waterHit(d)) o.water++; if (protOf(x) >= (x.pg ?? pGoal())) o.prot++;
+      for (const e of x.ex) if (lifted(e)) { daily.sets += Math.min(e.done ?? e.sets, e.sets); o.kg += vol(e); if (prs.has(e) && !prs.firsts.has(e)) o.recs++; }
+      for (const c of x.cardio ?? []) { daily.min += c.min; o.km += c.km ?? 0; }
+      o.sets += daily.sets; o.min += daily.min;
+    }
     o.kg = Math.round(o.kg); o.km = Math.round(o.km * 10) / 10; o.min = Math.round(o.min); return o;
   };
   const a = sum(calWeek), b = sum(addDays(calWeek, -7)), g = weekGoalOf(calWeek), now = calWeek === monday(today()), had = b.w || b.water;
   const runs = [0, 1, 2, 3, 4, 5, 6].flatMap(i => data.days[addDays(calWeek, i)]?.cardio ?? []).filter(c => c.type === 'run' && c.km), rk = runs.reduce((s, c) => s + c.km, 0), pace = rk ? Math.round(runs.reduce((s, c) => s + c.min, 0) * 60 / rk) : 0;
   $('wkGoal').textContent = `${a.w} of ${g} workouts`; $('wkBar').style.width = `${Math.min(1, a.w / g) * 100}%`;
+  weeklyPlot(a,b,now);
   $('wkStats').innerHTML = [['Sets', a.sets, b.sets], ['kg moved', a.kg, b.kg], ['Records', a.recs, b.recs], ['Cardio min', a.min, b.min], ['Distance km', a.km, b.km], ['Water days', a.water, b.water], ...(tracksProt() ? [['Protein days', a.prot, b.prot]] : [])]
-    .filter(([, x, y]) => x || y).map(([k, x, y]) => `<div><b>${x.toLocaleString('en-US')}</b><span>${k}${had ? `<br>before: ${y.toLocaleString('en-US')}` : ''}</span></div>`).join('') || '<p class="sub" style="grid-column:1/-1">Nothing logged in this week.</p>';
+    .filter(([, x, y]) => x || y).map(([k, x, y]) => `<div><b>${x.toLocaleString('en-US')}</b><span>${k}${had ? `<br>Prev. ${y.toLocaleString('en-US')}` : ''}</span></div>`).join('') || '<p class="sub" style="grid-column:1/-1">Nothing logged in this week.</p>';
   $('wkMsg').textContent = [a.w >= g ? 'Goal reached.' : now ? `${plural(g - a.w, 'more workout')} to reach your goal.` : '', pace ? `Average run pace ${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')} /km.` : ''].filter(Boolean).join(' ');
 }
 function render() {
@@ -1908,11 +1939,21 @@ $('woTip').onclick = e => {
 const cheatDay = d => data.tg?.cheat === (new Date(d + 'T12:00').getDay() || 7);
 function renderFood(t) {
   const F = t.food ?? [], k = foodSum(t, 'k'), g = data.tg?.kcal, cheat = cheatDay(cur());
-  $('kcalNum').textContent = int(g && !cheat ? Math.abs(g - k) : k);
-  $('kcalOf').textContent = cheat ? 'kcal eaten. Cheat day, no target.' : g ? `kcal ${k > g ? 'over' : 'left'} · ${int(k)} of ${int(g)}` : 'kcal eaten';
-  $('kcalBar').hidden = !g || cheat; $('kcalBar').firstChild.style.width = `${g ? Math.min(100, k / g * 100) : 0}%`;
-  $('macros').innerHTML = [['Protein', protOf(t), t.pg ?? pGoal()], ['Carbs', foodSum(t, 'c'), data.tg?.carb], ['Fat', foodSum(t, 'f'), data.tg?.fat]].map(([n, v, goal]) =>
-    `<div><span class="sub">${n}</span><b>${int(v)}${goal ? `/${int(goal)}` : ''} g</b><div class="bar"><i style="width:${goal ? Math.min(100, v / goal * 100) : 0}%"></i></div></div>`).join('');
+  const target = !cheat && g > 0;
+  $('kcalArc').style.visibility = target && k > 0 ? 'visible' : 'hidden';
+  $('kcalNum').textContent = int(target ? Math.abs(g-k) : k);
+  $('kcalOf').textContent = target ? (k > g ? 'kcal over' : 'kcal left') : 'kcal eaten';
+  $('kcalTotal').textContent = target ? int(k)+' kcal eaten' : plural(F.length, 'food')+' logged';
+  $('kcalTarget').textContent = target ? 'Goal · '+int(g)+' kcal' : cheat ? 'Cheat day · No target' : 'No calorie target';
+  $('kcalArc').style.strokeDashoffset = target ? 100-Math.min(100,k/g*100) : 100;
+  $('fuel').classList.toggle('overGoal', target && k > g);
+  const macros = [[protOf(t), tracksProt() ? t.pg ?? pGoal() : null], [foodSum(t,'c'),data.tg?.carb], [foodSum(t,'f'),data.tg?.fat]];
+  macros.forEach(([value,goal],i) => {
+    const row = $('macros').children[i];
+    row.querySelector('b').textContent = int(value)+(goal ? ' / '+int(goal) : '')+' g';
+    row.querySelector('.bar').hidden = !goal;
+    row.querySelector('i').style.width = (goal ? Math.min(100,value/goal*100) : 0)+'%';
+  });
   $('meals').innerHTML = MEALS.map(m => {
     const L = F.filter(f => f.m === m);
     return `<div class="row spread meal"><h2 style="margin:0;font-size:17px">${cap(m)}</h2><span class="row" style="gap:12px">${L.length ? `<span class="sub">${int(L.reduce((a, f) => a + f.k, 0))} kcal</span>` : ''}<button type="button" class="iconbtn" data-addto="${m}" aria-label="Add food to ${m}">${icon('plus')}</button></span></div>${L.length ? `<ul>${L.map(f =>

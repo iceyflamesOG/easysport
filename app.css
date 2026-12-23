@@ -660,3 +660,48 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @keyframes waterGlow {40% {box-shadow:0 0 16px #2cbcff55,inset 0 0 22px #55dfff66}}
 @keyframes waterCheck {from {opacity:0;transform:scale(.3)} 65% {transform:scale(1.35)}}
 @keyframes waterSplash {0% {transform:translateX(-50%)} 60% {transform:translate(-14%,9px)} 100% {transform:translate(0,0)}}
+
+/* Nutrition and Progress */
+.pagehead:is([data-tab=food],[data-tab=history]) h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
+section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
+#fuel,#wkReport {background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--fill) 10%,transparent),transparent 65%),var(--card)}
+.energy {display:flex;align-items:center;gap:clamp(12px,5vw,24px)}
+.calorieDial {width:44%;max-width:164px;aspect-ratio:1;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;font-variant-numeric:tabular-nums}
+.calorieDial svg {position:absolute;inset:0;width:100%;fill:none;stroke:var(--line);stroke-width:9}
+#kcalArc {stroke:var(--fill);stroke-linecap:round;transition:stroke-dashoffset .65s ease-out}
+.overGoal #kcalArc {stroke:var(--help)}
+#kcalNum {font-size:clamp(21px,6.6vw,32px);letter-spacing:-.05em}
+#kcalOf {font-size:12px;color:var(--muted)}
+.energyInfo {display:grid;gap:5px;overflow-wrap:anywhere}
+.energyInfo .over {color:var(--accent-text)}
+.energyInfo strong {font-size:clamp(18px,5.4vw,25px);letter-spacing:-.035em;line-height:1.15}
+#macros {grid-template-columns:1fr;gap:12px;border-top:1px solid var(--line);padding-top:16px}
+#macros>div {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px;font-size:14px}
+#macros b {margin:0;text-align:right;font-size:14px}
+#macros .bar {grid-column:1/-1;height:6px}
+#macros>div:nth-child(2) i {background:var(--water-text)}
+#macros>div:nth-child(3) i {background:var(--help)}
+#meals .iconbtn {color:var(--accent-text)}
+#meals li button {overflow-wrap:anywhere}
+#wkMsg:not(:empty) {margin-top:8px}
+.trendKey {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted)}
+.trendKey span:before {display:inline-block;content:'';height:9px;width:9px;border-radius:3px;margin-right:5px;background:var(--fill)}
+#trendPrevious:before,#weekPlot i+i {background:var(--muted);opacity:.65}
+#weekPlot {margin-top:12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+#weekPlot b {font-size:12px;color:var(--text)}
+#weekPlot .pair {height:76px;margin:6px 0;display:flex;justify-content:center;align-items:end;gap:3px;border-bottom:1px solid var(--line);background:linear-gradient(transparent 49%,var(--line) 50%,transparent 51%)}
+#weekPlot i {width:22%;max-width:13px;border-radius:4px 4px 0 0;background:var(--fill)}
+#wkStats {grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:7px}
+#wkStats>div {padding:10px 8px;background:var(--raise);border-radius:12px;overflow-wrap:anywhere}
+#wkStats b {font-size:clamp(16px,4vw,20px)}
+#isaacDetail {padding:12px;background:var(--raise);border-radius:12px;margin:10px 0}
+#isaacMap .isaacModes {align-items:stretch}
+#isaacLegend {justify-content:flex-start}
+@media (prefers-reduced-motion:no-preference) {
+  #fuel:not([hidden]) #kcalArc {animation:energyEnter .65s ease-out}
+  #fuel:not([hidden]) #macros i {transform-origin:left;animation:macroEnter .5s ease-out}
+  @keyframes energyEnter {from {stroke-dashoffset:100}}
+  @keyframes macroEnter {from {transform:scaleX(0)}}
+  #weekPlot i {transform-origin:bottom;animation:weekGrow .35s ease-out}
+  @keyframes weekGrow {from {transform:scaleY(0)}}
+}
