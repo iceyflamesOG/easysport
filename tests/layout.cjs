@@ -1,7 +1,7 @@
 // Widths, themes, large text, target sizes and (when AXE points to axe-core/axe.min.js) an accessibility scan of every screen.
 const { serve, profile, ok, run } = require('./helper.cjs'), { seeds } = require('./seeds.cjs');
 const SCREENS = { today: '', training: "document.querySelector('.tabs [data-show=workout]').click()", library: "document.getElementById('libBtn').click()", muscle: "document.querySelector('#lbNames [data-v=quads]').click()", detail: "document.querySelector('[data-open=\"bodyweight squat\"]').click()", muscles: "document.getElementById('xt-mus').click()",
-  history: "document.getElementById('xt-hist').click()", nutrition: "document.querySelector('.tabs [data-show=food]').click()", progress: "document.querySelector('.tabs [data-show=history]').click();document.querySelector('#calSeg [data-c=week]').click()", profile: "document.querySelector('.tabs [data-show=athlete]').click()", settings: "document.getElementById('gear').click()", log: "document.querySelector('.tabs [data-show=workout]').click();document.getElementById('trLog').click()" };
+  history: "document.getElementById('xt-hist').click()", nutrition: "document.querySelector('.tabs [data-show=food]').click()", progress: "document.querySelector('.tabs [data-show=history]').click();document.querySelector('#calSeg [data-c=week]').click()", profile: "document.querySelector('#rankChip').click()", settings: "document.getElementById('gear').click()", log: "document.querySelector('.tabs [data-show=workout]').click();document.getElementById('trLog').click()" };
 run(async b => {
   const s = await serve();
   const sizes = [[320, 'dark'], [320, 'light'], [390, 'dark'], [390, 'light'], [430, 'dark'], [768, 'light'], [1280, 'dark'], [844, 'dark', 390], [390, 'dark', 844, 1.5]];

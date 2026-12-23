@@ -24,8 +24,9 @@
 <div id="editBar" class="editbar" role="status" hidden><span id="editText"></span><button id="editDone" type="button">Done</button></div>
 
 <main>
-<div class="pagehead" data-tab="today"><h1>Today</h1><button id="dashLibrary" type="button" class="ghost">Library ↗︎</button><p><span id="hello"></span><span id="todayDate"></span></p></div>
+<div class="pagehead" data-tab="today"><h1>Today</h1><p><span id="hello"></span><span id="todayDate"></span></p></div>
 <section id="woCard" class="hero" data-tab="today" aria-labelledby="woTitle">
+  <div class="workoutIntro">
   <div id="woArt" aria-hidden="true" hidden></div>
   <div class="herotext">
     <p id="woLabel" class="over"></p>
@@ -33,6 +34,7 @@
     <p id="woSub" class="hsub"></p>
     <p id="woMus" class="hsub"></p>
     <p id="woRest" class="hsub" style="color:var(--accent-text);font-weight:600" hidden></p>
+  </div>
   </div>
   <div id="woBar" class="bar" role="img" hidden><i></i></div>
   <div id="woTip" class="tip" hidden></div>
@@ -512,7 +514,6 @@
   <button type="button" data-show="workout"><i data-icon="barbell" data-size="24"></i>Training</button>
   <button type="button" data-show="food"><i data-icon="apple" data-size="24"></i>Nutrition</button>
   <button type="button" data-show="history"><i data-icon="bars" data-size="24"></i>Progress</button>
-  <button type="button" data-show="athlete"><i data-icon="user" data-size="24"></i>Profile</button>
 </nav>
 <div class="snacks">
   <div id="saveErr" class="undo err" role="alert" hidden><span>Not saved yet. Your last changes are only on this screen.</span><span><button type="button" data-err="retry">Retry</button><button type="button" data-err="export">Export</button></span></div>

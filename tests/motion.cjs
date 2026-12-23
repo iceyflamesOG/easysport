@@ -4,7 +4,7 @@ run(async browser=>{
  const server=await serve(),c=await profile(browser,server.url,{seed:seeds.planned(),context:{colorScheme:'dark'}}),p=await c.go();
  ok('seven dashboard days',await p.locator('#weekStrip b').count()===7);
  if(process.env.SHOTS)await p.screenshot({path:'/tmp/dash.png'});
- await p.click('#dashLibrary');await p.click('[data-f=motion]');
+ await p.click('.tabs [data-show=workout]');await p.click('#libBtn');await p.click('[data-f=motion]');
  const keys=await p.locator('#lbOut [data-open]').evaluateAll(nodes=>nodes.map(n=>n.dataset.open));
  ok('only the 15 demos',keys.length===15);
  for(const key of keys){

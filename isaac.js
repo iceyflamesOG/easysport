@@ -108,7 +108,7 @@ export function setupIsaac({$,show,render}) {
     const rank=ranks[equipped][1];
     if ($('rankChip').dataset.tier!==String(equipped)){
       $('rankChip').dataset.tier=equipped;
-      $('rankChip').innerHTML=portrait(equipped,false,true)+'<span>'+rank+'</span>';
+      $('rankChip').innerHTML=portrait(equipped,false,true);
       $('rankChip').setAttribute('aria-label','Profile · Isaac wears '+rank);
     }
     if (!$('athlete').hidden){
@@ -141,19 +141,27 @@ export function setupIsaac({$,show,render}) {
 
 // Draw only muscles from the selected workout. A main target takes precedence.
 export function workoutArt(kind, exercises, lookup, equipped) {
-  const rear = ['pull','posterior'].includes(kind);
-  const side = rear ? 'back' : 'front';
   const targets = exercises.map(e=>lookup(e.name.toLowerCase()));
   const main = new Set(targets.flatMap(x=>x.primary));
   const help = new Set(targets.flatMap(x=>x.supporting));
-  const crop = kind==='legs' ? '22 270 336 466' : kind==='full' ? '0 0 380 744' : '8 0 364 365';
+  const lower = new Set(AREAS.legs);
+  const legs = [...main].some(m=>lower.has(m));
+  const upper = [...main].some(m=>!lower.has(m) && m!=='erectors');
+  const rear = ['pull','posterior'].includes(kind) ||
+    (!upper && (main.has('hamstrings') || main.has('glutes') || main.has('erectors')) && !main.has('quads') && !main.has('shins'));
+  const side = rear ? 'back' : 'front';
+  // Mixed push/pull sessions are still upper body. Keep the whole figure only for mixed body regions.
+  const crop = !legs ? [0,0,380,350] : upper ? [0,0,380,744] :
+    main.has('erectors') ? [94,196,192,548] : [94,278,192,466];
+  const [x,y,width,height]=crop;
   const zones=Object.entries(ANATOMY[side].parts).map(([m,d])=>
     main.has(m)||help.has(m) ? `<path class="zone" data-target="${m}" fill="${main.has(m)?'#ff394b':'#ff912e'}" d="${d}"/>`:'').join('');
   const trim=['#77808b','#d58d61','#e1e6ef','#ffcb50','#8af1ef','#3f9fff','#b074ff','#ff3548','#edbf54'][equipped];
   const crest=rear?'M150 46Q151 13 190 13T230 46L229 52Q190 39 151 52Z':'M150 51Q151 13 190 13T230 51Z';
-  return `<svg viewBox="${crop}" preserveAspectRatio="xMidYMin meet" data-view="${side}">
-    <image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
+  return `<svg viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMin meet" data-view="${side}">
+    <defs><clipPath id="trainingCrop"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs>
+    <g clip-path="url(#trainingCrop)"><image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
     <path d="${crest}" class="zone" fill="${trim}"/>
     <path d="${rear?'M154 71 Q190 62 226 71':'M157 57 Q190 61 223 57'}" stroke="${equipped===8?'#C4F042':trim}" stroke-width="3" fill="none"/>
-  </svg>`;
+  </g></svg>`;
 }
