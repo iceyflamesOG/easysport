@@ -626,6 +626,7 @@ function timeMachine(prs, st) {
     Object.values(lifts).sort((a, b) => b.s - a.s).slice(0, 5).map(l => row(esc(l.name), l.then, l.now, ' kg')).join('');
 }
 // 0 % when there is no goal, never past 100 % on the bar; the numbers beside it stay the real ones
+let waterFrame;
 const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id+'Pct').style.setProperty('--arc', Math.min(1,Math.max(0,p))*360+'deg'); $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
 const tracksProt = () => data.prot !== 'off';
 let heroEx = [], heroDo = () => {}; // what the workout card shows and what its button does
@@ -673,7 +674,12 @@ function render() {
   // water: Home card and the Water screen
   $('waterTitle').textContent = `Water ${when}`;
   setRing('ringFill', t.water / goal, 'var(--fill)');
+  cancelAnimationFrame(waterFrame);
   goalBar('hw', t.water, goal);
+  const fraction = goal > 0 ? (t.water || 0) / goal : 0;
+  $('waterCard').style.setProperty('--level', Math.max(0, Math.min(1, fraction)) * 100 + '%');
+  $('waterCard').classList.toggle('filled', fraction >= 1);
+  $('waterCard').classList.toggle('empty', fraction <= 0);
   $('ringText').textContent = `${litres(t.water)}/${litres(goal)} L`;
   $('hwNum').textContent = litres(t.water); $('hwOf').textContent = `${litres(goal)} L`;
   // pace: the goal spread evenly over 08:00-21:00; only live today and while the goal isn't reached
@@ -1634,7 +1640,27 @@ function quickAdd(f, n) {
   undo = { add: { d, f, n }, t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
   $('undo').innerHTML = `<span>Added ${f === 'water' ? n + ' ml' : n + ' g'}</span><button type="button">Undo</button>`;
 }
-$('tilePlus').onclick = () => quickAdd('water', GLASS);
+$('tilePlus').onclick = () => {
+  const card = $('waterCard'), counter = $('hwPct');
+  const from = parseInt(counter.textContent, 10), wasFull = card.classList.contains('filled');
+  cancelAnimationFrame(waterFrame);
+  quickAdd('water', GLASS);
+  navigator.vibrate?.(12);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  // Restart the surface motion on each tap. CSS retargets the rising fill in place.
+  card.classList.remove('ripple', 'splash');
+  void card.offsetWidth;
+  card.classList.add('ripple');
+  if (!wasFull && card.classList.contains('filled')) card.classList.add('splash');
+  const to = parseInt(counter.textContent, 10), start = performance.now();
+  const tick = now => {
+    const progress = Math.min(1, Math.max(0, (now - start) / 240));
+    counter.textContent = Math.round(from + (to - from) * progress) + '%';
+    if (progress < 1) waterFrame = requestAnimationFrame(tick);
+  };
+  tick(start);
+};
 $('tileP20').onclick = () => quickAdd('protein', 20);
 let going = false; // one start per tap, also when tapped twice
 $('woBtn').onclick = () => { if (going) return; going = true; setTimeout(() => { going = false; }, 600); heroDo(); };

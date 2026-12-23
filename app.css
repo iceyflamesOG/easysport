@@ -626,3 +626,37 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 .templateActions .sub {flex:1;font-size:13px}
 .templateActions [data-del] {min-width:44px;min-height:44px;background:transparent;color:var(--muted);padding:0}
 .templateActions .start {min-height:44px}
+
+/* The card itself is the water gauge. */
+#waterCard {position:relative;isolation:isolate;overflow:hidden;--surface:color-mix(in srgb,#18aefa 36%,var(--card))}
+#waterCard .liquid {position:absolute;inset:0;pointer-events:none;z-index:-1;color:var(--surface);
+  transform:translateY(calc(100% - var(--level,0%)));
+  background:linear-gradient(var(--surface) 8px,color-mix(in srgb,#0073e6 32%,var(--card)) 70%)}
+#waterCard.empty .liquid {transform:translateY(calc(100% + 9px))}
+#waterCard.filled .liquid {transform:translateY(-8px)}
+#waterCard .liquid svg {position:absolute;width:200%;height:16px;left:0;top:-8px}
+#waterCard .liquid i {position:absolute;bottom:0;left:8%;width:7px;height:7px;border-radius:50%;border:1px solid #fff9;opacity:0}
+#waterCard .liquid i:nth-of-type(2) {left:72%;width:4px;height:4px}
+#waterCard .liquid i:nth-of-type(3) {left:91%;width:9px;height:9px}
+#goalCards #hwPct {font-size:17px;font-weight:700;letter-spacing:-.04em;min-width:0}
+#goalCards #hwPct:before {display:none}
+#waterCard .gof {color:var(--text);font-size:13px}
+#goalCards #waterCard #tilePlus {background:color-mix(in srgb,var(--card) 36%,transparent);border-color:color-mix(in srgb,var(--meter) 40%,transparent)}
+#waterCard.filled {border-color:var(--meter)}
+#waterCard.filled .liquid {height:calc(100% + 8px)}
+#waterCard.filled #hwPct:after {content:'✓';position:absolute;top:-2px;color:var(--text);font-size:14px;text-shadow:0 0 8px var(--meter)}
+@media (prefers-reduced-motion:no-preference) {
+  #waterCard .liquid {transition:transform .8s cubic-bezier(.22,.75,.3,1)}
+  #waterCard.ripple svg {animation:waterRipple 1.15s ease-out}
+  #waterCard.splash.filled svg {animation:waterSplash 1.1s ease-out}
+  #waterCard.ripple:not(.empty) .liquid i {animation:waterBubble .95s ease-out both}
+  #waterCard.ripple .liquid i:nth-of-type(2) {animation-delay:.12s}
+  #waterCard.ripple .liquid i:nth-of-type(3) {animation-delay:.24s}
+  #waterCard.splash.filled {animation:waterGlow .8s .45s ease-out}
+  #waterCard.splash.filled #hwPct:after {animation:waterCheck .5s .35s both}
+}
+@keyframes waterRipple {from {transform:translateX(-50%)} to {transform:translateX(0)}}
+@keyframes waterBubble {0% {bottom:0;opacity:0} 25% {opacity:.85} 100% {bottom:calc(var(--level) - 6px);transform:translateX(5px);opacity:0}}
+@keyframes waterGlow {40% {box-shadow:0 0 16px #2cbcff55,inset 0 0 22px #55dfff66}}
+@keyframes waterCheck {from {opacity:0;transform:scale(.3)} 65% {transform:scale(1.35)}}
+@keyframes waterSplash {0% {transform:translateX(-50%)} 60% {transform:translate(-14%,9px)} 100% {transform:translate(0,0)}}
