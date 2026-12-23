@@ -50,7 +50,14 @@
 <!-- each card opens its screen; the quick-add button sits beside that button, not inside it -->
 <h2 class="sect c2" data-tab="today">Daily goals</h2>
 <div id="goalCards" class="targets" data-tab="today">
-  <div class="card target">
+  <div class="card target" id="waterCard">
+    <div class="liquid" aria-hidden="true">
+      <svg viewBox="0 0 360 16" preserveAspectRatio="none">
+        <path fill="currentColor" opacity=".34" d="M0 8 Q45 -4 90 8 T180 8 T270 8 T360 8 V16 H0Z"/>
+        <path fill="currentColor" stroke="currentColor" stroke-width="1" d="M0 8 Q45 20 90 8 T180 8 T270 8 T360 8 V16 H0Z"/>
+      </svg>
+      <i></i><i></i><i></i>
+    </div>
     <button id="tWater" type="button" class="tbody" data-go="water">
       <span class="gline"><i data-icon="droplet" data-size="24"></i><span><b>Water</b><span class="gof"><span id="hwNum"></span> / <span id="hwOf"></span></span></span><span id="hwPct" class="gpct"></span></span>
       <span class="bar"><i id="hwFill"></i></span>
