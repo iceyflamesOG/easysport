@@ -12,6 +12,13 @@ run(async browser=>{
  ok('rank thresholds',results.ranks.join()==='Rookie,Rookie,Bronze,Silver,Gold,Platinum,Diamond,Elite,Master,Legend,Legend');
  ok('one completed set, no warm-ups',results.data.chest.direct===1&&results.data.triceps.load===.5);
  await p.click('#mapJump');
+ ok('map jump leaves the picker closed',await p.evaluate(()=>document.activeElement.id==='mapHeading'));
+ ok('week by default',await p.textContent('#calTitle')==='This week');
+ await p.click('#calSeg [data-c=month]');
+ ok('month remains available',await p.textContent('#calTitle')!=='This week');
+ await p.click('.tabs [data-show=today]');
+ await p.click('.tabs [data-show=history]');
+ ok('return to current week',await p.textContent('#calTitle')==='This week');
  await p.selectOption('#isaacMuscle','chest');
  ok('Progress reflects recorded history',/direct sets.*Today/.test(await p.textContent('#isaacDetail')));
  await p.click('#isaacMap [data-mode=training]');

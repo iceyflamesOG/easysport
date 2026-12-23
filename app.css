@@ -135,7 +135,11 @@ body:is([data-page=exercise], [data-page=log]) .top { display:none; } /* those s
 .tbody .bar, .weekbtn .bar { width:100%; }
 @media (max-width:385px) { .target .ic { display:none; } .target .gline { grid-template-columns:minmax(0, 1fr) auto; } }
 @media (max-width:374px) { .hero.art .herotext { padding-right:39%; } #woArt { width:45%; } }
-@media (max-width:339px) { #woArt { display:none; } .hero.art .herotext { min-height:0; padding-right:0; } }
+#woArt img {display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
+.hero.art:has([data-region="full"]) .herotext {min-height:clamp(195px,52vw,238px)}
+.hero.art:has([data-region="lower"]) .herotext {min-height:184px}
+#woArt svg[data-region="full"] {transform:scale(1.09);transform-origin:50% 0}
+@media (max-width:339px) { .hero.art h2 {font-size:23px} }
 
 .weekrow { display:flex; align-items:center; gap:16px; }
 .mini { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px 8px; }

@@ -227,7 +227,7 @@ const waterStreak = () => {
 };
 let calMonth = new Date(); calMonth.setDate(1);
 let dayOpen = false; // the exercise list on that card
-let calWeek = null; // the Monday of the week shown on Progress; null: the whole month
+let calWeek = monday(today()); // the Monday of the week shown on Progress; null: the whole month
 let calDay = today(); // the calendar day shown in the card under it
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -729,16 +729,17 @@ function render() {
   const cx = currentEx(t); // the current exercise
   const begun = started().filter(s => s.d === cur()).map(startedTpl); // a started template names the card before the first tick
   const from = data.templates.find(p => (p.lastUsed === cur() || begun.includes(p)) && p.ex.some(x => t.ex.some(e => e.name.toLowerCase() === x.name.toLowerCase())));
-  const wb = $('woBtn'), hero = (over, title, sub, mus, btn, links, ex = []) => {
+  const wb = $('woBtn'), hero = (over, title, sub, mus, btn, links, ex = [], cardio = null) => {
     $('woLabel').textContent = over + (active ? ` · ${shortDate(active)}` : '');
     $('woTitle').innerHTML = ex.length ? `<button type="button" data-hero="see">${esc(title)}</button>` : esc(title);
     $('woSub').textContent = sub; $('woMus').textContent = mus; $('woMus').hidden = !mus;
     wb.hidden = !btn; wb.innerHTML = btn ? `${btn === 'View workout' ? '' : icon('play', 20)}${btn}` : '';
     $('woMore').innerHTML = links.map(([k, l]) => `<button type="button" data-hero="${k}">${l}</button>`).join('');
     heroEx = ex;
-    const art = artFor(ex); // no picture rather than one of other muscles
+    const art = !ex.length && cardio === 'run' ? 'run' : artFor(ex);
     $('woArt').hidden = !art; $('woCard').classList.toggle('art', !!art);
-    $('woArt').innerHTML = art ? workoutArt(art, ex, lib.entry, equipped) : "";
+    $('woArt').innerHTML = art === 'run' ? '<img src="media/isaac-run.webp" alt="">' :
+      art ? workoutArt(art, ex, lib.entry, equipped) : "";
   };
   wb.className = 'btn-block big'; heroDo = () => show('log');
   $('woBar').hidden = !cx;
@@ -749,11 +750,11 @@ function render() {
     $('woBar').firstChild.style.width = `${setsDone / setsAll * 100}%`;
     $('woBar').setAttribute('aria-label', `${setsDone} of ${setsAll} sets done`);
   } else if (planC && !planT && !t.ex.length) {
-    hero('Next workout', plan.label(planC), 'Planned for today', '', 'Log it', [['week', 'View week']]);
+    hero('Next workout', plan.label(planC), 'Planned for today', '', 'Log it', [['week', 'View week']], [], planC.c);
     heroDo = () => { cType = planC.c; show('log'); render(); $('cMin').value = planC.min ?? ''; $('cKm').value = planC.km ?? ''; $('cardioForm').scrollIntoView({ block: 'center' }); };
   } else if (worked(t) && !next) { // strength all ticked, or cardio only
     const cs = (t.cardio ?? []).map(c => `${CARDIO[c.type]} ${c.min} min`);
-    hero('Today', 'Workout done', [t.t0 && workoutLen(t, false), t.ex.length && plural(setsAll, 'set'), ...cs].filter(Boolean).join(' · '), planC ? `Still planned: ${plan.label(planC)}` : '', 'View workout', todays ? [['week', 'View week']] : [], t.ex);
+    hero('Today', 'Workout done', [t.t0 && workoutLen(t, false), t.ex.length && plural(setsAll, 'set'), ...cs].filter(Boolean).join(' · '), planC ? `Still planned: ${plan.label(planC)}` : '', 'View workout', todays ? [['week', 'View week']] : [], t.ex, t.cardio?.at(-1)?.type);
     wb.className = 'btn-block big ghost';
   } else if (next) {
     hero('Next workout', next.name, `${plural(next.ex.length, 'exercise')} · about ${lengthOf(next.ex)} min`, musclesOf(next.ex) + (planC ? ` · plus ${plan.label(planC)}` : ''), 'Start workout', [see, ...(todays ? [] : data.templates.length > 1 ? [['other', 'Another workout']] : [])], next.ex);
@@ -1641,6 +1642,11 @@ document.querySelector('.tabs').onclick = e => {
   const b = e.target.closest('[data-show]');
   if (!b) return;
   if (active) { active = null; resetForm(); render(); } // a bottom tab always goes back to today
+  if (b.dataset.show === 'history') {
+    calDay = today();
+    calWeek = monday(calDay);
+    dayOpen = false;
+  }
   show(b.dataset.show);
 };
 // refresh when the app comes back from the background (e.g. next morning)

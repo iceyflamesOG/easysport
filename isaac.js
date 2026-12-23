@@ -82,7 +82,7 @@ export function setupIsaac({$,show,render}) {
     else return;
     paint();
   };
-  $('mapJump').onclick=()=>{show('history');select.focus({preventScroll:true});$('isaacMap').scrollIntoView({block:'center'})};
+  $('mapJump').onclick=()=>{show('history');$('mapHeading').focus({preventScroll:true});$('isaacMap').scrollIntoView({block:'center'})};
   function paint(){
     select.value=selected;
     for(const btn of $('isaacMap').querySelectorAll('[data-mode]')) btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode));
@@ -146,13 +146,14 @@ export function workoutArt(kind, exercises, lookup, equipped) {
   const help = new Set(targets.flatMap(x=>x.supporting));
   const lower = new Set(AREAS.legs);
   const legs = [...main].some(m=>lower.has(m));
-  const upper = [...main].some(m=>!lower.has(m) && m!=='erectors');
+  const trunk = m => m==='erectors' || AREAS.core.includes(m);
+  const upper = [...main].some(m=>!lower.has(m) && !trunk(m));
   const rear = ['pull','posterior'].includes(kind) ||
     (!upper && (main.has('hamstrings') || main.has('glutes') || main.has('erectors')) && !main.has('quads') && !main.has('shins'));
   const side = rear ? 'back' : 'front';
   // Mixed push/pull sessions are still upper body. Keep the whole figure only for mixed body regions.
   const crop = !legs ? [0,0,380,350] : upper ? [0,0,380,744] :
-    main.has('erectors') ? [94,196,192,548] : [94,278,192,466];
+    [...main].some(trunk) ? [94,196,192,548] : [94,278,192,466];
   const [x,y,width,height]=crop;
   const zones=Object.entries(ANATOMY[side].parts).map(([m,d])=>
     main.has(m)||help.has(m) ? `<path class="zone" data-target="${m}" fill="${main.has(m)?'#ff394b':'#ff912e'}" d="${d}"/>`:'').join('');
