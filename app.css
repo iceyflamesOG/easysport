@@ -831,3 +831,9 @@ section.fold {border-radius:18px}
 .warmOffer b { color:var(--accent-text); }
 .warmOffer span { color:var(--muted); font-size:.86rem; }
 #rampForm { display:grid; gap:14px; margin-top:12px; }
+#weeklyCoach { background:var(--raise); border-left:3px solid var(--fill); border-radius:14px; padding:14px; margin-top:14px; overflow-wrap:anywhere; }
+#coachLabel,#weeklyCoach #coachAction { color:var(--accent-text); }
+#coachTitle { font-size:1.13rem; margin:8px 0 4px; }
+#coachReason,#coachPace { font-size:.9rem; line-height:1.45; }
+#coachPace:not(:empty) { margin-top:8px; }
+#weeklyCoach #coachAction { background:var(--card); margin-top:12px; }

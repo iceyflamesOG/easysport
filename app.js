@@ -772,6 +772,63 @@ function weeklyPlot(a,b,now) {
   if ($('weekPlot').innerHTML !== plot) $('weekPlot').innerHTML = plot;
   $('weekPlot').setAttribute('aria-label',label+' by day compared with previous week. '+descriptions.join(', '));
 }
+// Current week only. Compare elapsed weekdays and count a mixed training day once.
+function weeklyCoach(week, previous, goal) {
+  const td = today(), t = data.days[td], elapsed = dn(td) - dn(calWeek) + 1;
+  const left = Math.max(0, goal - week.w), free = 8 - elapsed - Number(worked(t));
+  const pending = [], scheduled = new Set();
+  for (let i = elapsed - 1; i < 7; i++) {
+    const d = addDays(calWeek, i);
+    for (const item of plan.on(d) ?? []) {
+      if (d === td && plan.doneItem(item, t)) continue;
+      pending.push({ d, item });
+      if (d !== td || !worked(t)) scheduled.add(d);
+    }
+  }
+  const action = (title, text, label, fn) => {
+    $('coachTitle').textContent = title;
+    $('coachReason').textContent = text;
+    $('coachAction').textContent = label;
+    $('coachAction').onclick = fn;
+  };
+  const last = previous.daily.slice(0,elapsed);
+  const comparison = (key, unit) => {
+    const prior = last.reduce((sum,d)=>sum+d[key],0);
+    return week[key] || prior ? week[key] + ' vs ' + prior + ' ' + unit : '';
+  };
+  const stats = [comparison('sets','sets'),comparison('min','cardio min')].filter(Boolean);
+  $('coachPace').textContent = stats.length ? 'Through ' + plan.wday(td) + ' · This week vs last week · ' + stats.join(' · ') : '';
+  const resume = t && currentEx(t);
+  if (resume) return action('Continue ' + resume.name, 'You have an unfinished session today. Check your remaining sets before adding another workout.', 'Open workout', () => show('log'));
+  if (!left) return action('Weekly goal reached', 'You trained on ' + plural(week.w,'day') + (week.recs ? ' and set ' + plural(week.recs,'new record') : '') + '. Review your recent top sets before choosing your next target.', 'Review performance', () => {
+    const panel = $('performanceCard').querySelector('details');
+    panel.open = true;
+    panel.querySelector('summary').focus();
+    panel.scrollIntoView({block:'center'});
+  });
+  const next = pending[0];
+  const gap = left - scheduled.size;
+  const message = free < left ? 'There aren’t enough days left to reach the goal. Plan ahead for next week instead of doubling up.'
+    : gap > 0 ? plural(gap,'more training day') + ' needed beyond your schedule. Choose a day that fits your week.'
+    : 'Your scheduled days cover the remaining goal. Keep your plan.';
+  if (next) return action((next.d === td ? 'Today' : plan.wday(next.d)) + ' · ' + plan.label(next.item), message,
+    next.d === td && gap <= 0 ? 'Open Today' : 'Review schedule', next.d === td && gap <= 0 ? () => show('today') : toWeek);
+  if (free < left || plan.active() || worked(t) || !data.templates.length)
+    return action(free < left ? 'Look ahead to next week' : 'Plan your next training day', message, 'Plan my week', () => plan.planSheet());
+
+  // With no schedule, prefer a known split covering muscles absent from this week's log.
+  const trained = muscleSets(Array.from({length:elapsed},(_,i)=>data.days[addDays(calWeek,i)]?.ex ?? []).flat(),true);
+  const options = data.templates.filter(p=>p.ex.length).map(p=>{
+    const groups = [...muscleSets(p.ex).keys()];
+    return {p, fresh:groups.filter(m=>!trained.has(m))};
+  }).sort((a,b)=>b.fresh.length-a.fresh.length || (a.p.lastUsed||'').localeCompare(b.p.lastUsed||''));
+  const pick = options[0];
+  if (!pick) return action('Build your week',message,'Plan my week',()=>plan.planSheet());
+  const reason = trained.size && pick.fresh.length ? 'No primary sets logged this week for ' + pick.fresh.join(', ') + '.'
+    : 'You have no scheduled sessions left. This template is one option for your next training day.';
+  action('Consider ' + pick.p.name,reason,'Preview workout',()=>heroSheet(false,pick.p));
+}
+
 function weekReport(prs) {
   $('wkReport').classList.toggle('off', !calWeek);
   if (!calWeek) return;
@@ -791,6 +848,8 @@ function weekReport(prs) {
   const a = sum(calWeek), b = sum(addDays(calWeek, -7)), g = weekGoalOf(calWeek), now = calWeek === monday(today()), had = b.w || b.water;
   const runs = [0, 1, 2, 3, 4, 5, 6].flatMap(i => data.days[addDays(calWeek, i)]?.cardio ?? []).filter(c => c.type === 'run' && c.km), rk = runs.reduce((s, c) => s + c.km, 0), pace = rk ? Math.round(runs.reduce((s, c) => s + c.min, 0) * 60 / rk) : 0;
   $('wkGoal').textContent = `${a.w} of ${g} workouts`; $('wkBar').style.width = `${Math.min(1, a.w / g) * 100}%`;
+  $('weeklyCoach').hidden = !now;
+  if (now) weeklyCoach(a,b,g);
   weeklyPlot(a,b,now);
   $('wkStats').innerHTML = [['Sets', a.sets, b.sets], ['kg moved', a.kg, b.kg], ['Records', a.recs, b.recs], ['Cardio min', a.min, b.min], ['Distance km', a.km, b.km], ['Water days', a.water, b.water], ...(tracksProt() ? [['Protein days', a.prot, b.prot]] : [])]
     .filter(([, x, y]) => x || y).map(([k, x, y]) => `<div><b>${x.toLocaleString('en-US')}</b><span>${k}${had ? `<br>Prev. ${y.toLocaleString('en-US')}` : ''}</span></div>`).join('') || '<p class="sub" style="grid-column:1/-1">Nothing logged in this week.</p>';
@@ -1958,21 +2017,22 @@ function recoveryPanel(template, targets, shorter) {
     <b>${plural(count,'working set')} planned</b>
   </div>`;
 }
-function heroSheet(shorter = false) {
-  const template = data.templates.find(p => p.ex === heroEx);
-  const targets = template && heroEx.map(e => templateTarget(e, shorter));
-  const rows = heroEx.map((e, i) => {
+function heroSheet(shorter = false, preview = null) {
+  const exercises = preview?.ex ?? heroEx;
+  const template = preview ?? data.templates.find(p => p.ex === exercises);
+  const targets = template && exercises.map(e => templateTarget(e, shorter));
+  const rows = exercises.map((e, i) => {
     const k = e.name.toLowerCase(), target = targets && targets[i];
     const value = target ? `${target.sets} × ${target.reps}${exTag(k).kind === 'time' ? ' s' : ''}${target.kg ? ' @ ' + target.kg + ' kg' : ''}`
       : `${e.sets} × ${e.lo ?? e.reps}${e.hi > (e.lo ?? e.reps) ? '–' + e.hi : ''}`;
     const reason = target && (target.why || (target.up ? target.up + ' · previous target met' : 'Build on your last session'));
     return `<li style="padding:4px 0"><button type="button" class="link row" data-s="ex" data-v="${i}" style="gap:12px">${lib.thumb(lib.entry(k))}<span style="min-width:0"><b>${esc(e.name)}</b><br><span class="sub">${value}</span>${reason ? '<br><span class="' + (target.up ? 'coachPick' : 'sub') + '">' + esc(reason) + '</span>' : ''}</span></button></li>`;
   });
-  openSheet(`${sheetHead(esc($('woTitle').textContent))}${template ? recoveryPanel(template, targets, shorter) + '<p class="label">Suggested starting targets</p>' : ''}<ul>${rows.join('')}</ul>
+  openSheet(`${sheetHead(esc(preview?.name ?? $('woTitle').textContent))}${template ? recoveryPanel(template, targets, shorter) + '<p class="label">Suggested starting targets</p>' : ''}<ul>${rows.join('')}</ul>
     ${template ? '<button type="button" class="btn-block" data-s="begin">Start workout</button>' : ''}`, {
-    volume: () => { heroSheet(!shorter); $('sheet').querySelector('[data-s=volume]').focus(); },
+    volume: () => { heroSheet(!shorter,preview); $('sheet').querySelector('[data-s=volume]').focus(); },
     begin: () => { closeSheet(); startTemplate(template, shorter); },
-    ex: b => { closeSheet(); openExercise(heroEx[b.dataset.v].name.toLowerCase()); } });
+    ex: b => { closeSheet(); openExercise(exercises[b.dataset.v].name.toLowerCase()); } });
 }
 $('trLog').onclick = () => show('log');
 $('weekCard').onclick = () => { calWeek = monday(today()); show('history'); };
