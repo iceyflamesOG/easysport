@@ -1,3 +1,4 @@
+import { setupHabits, validHabits } from "./habits.js";
 import { rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
@@ -655,6 +656,7 @@ function weekReport(prs) {
   $('wkMsg').textContent = [a.w >= g ? 'Goal reached.' : now ? `${plural(g - a.w, 'more workout')} to reach your goal.` : '', pace ? `Average run pace ${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')} /km.` : ''].filter(Boolean).join(' ');
 }
 function render() {
+  renderHabits();
   const t = day(cur()), when = active ? 'on ' + shortDate(active) : 'today', goal = t.goal ?? data.goal;
   if (editing && !t.ex.includes(editing)) resetForm(); // deleted, or the day changed under the edit
   $('editBar').hidden = !active;
@@ -1337,7 +1339,7 @@ const isDay = d => isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.eve
   (d.cardio === undefined || Array.isArray(d.cardio) && d.cardio.every(c => isObj(c) && Object.keys(c).every(k => ['type', 'min', 'km'].includes(k)) &&
     Object.hasOwn(CARDIO, c.type) && isNum(c.min) && c.min > 0 && optPos(c.km))) &&
   (d.meas === undefined || isObj(d.meas) && Object.entries(d.meas).every(([k, v]) => MEAS.includes(k) && isNum(v) && v > 0));
-const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
+const validBackup = x => isObj(x) && validHabits(x.habits) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
   Object.entries(x.days).every(([k, d]) => isDate(k) && isDay(d)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
     (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry))) &&
@@ -2205,6 +2207,7 @@ const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logge
     }
     openEx = x; addOpen = false; exOpen = null; resetForm(); render(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
   } });
+const renderHabits = setupHabits({ $, data, esc, uid, today, cur, shortDate, monday, addDays, save, render });
 const renderIsaac = setupIsaac({ $, show, render });
 const plan = setupPlan({ $, esc, icon, data, cap, plural, today, addDays, monday, CARDIO, shares, worked, save, render, openSheet, closeSheet, sheetHead, choice, toast, num, start: startTemplate,
   openDay: d => { calDay = d; calWeek = monday(d); show('history'); } });

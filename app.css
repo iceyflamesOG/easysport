@@ -507,3 +507,27 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 .motion+.vctl .play {width:74px;border-radius:16px;padding:0 8px}
 .motion+.vctl input {min-width:0}
 .motion+.vctl .sub {text-align:center;font-size:13px;margin:6px 0}
+
+/* Personal routines */
+#habitCard h2,#habitTitle {margin:0;font-size:21px;letter-spacing:-.03em}
+#habitCard .bar {height:5px;margin:12px 0}
+#habitCard .sub {margin:4px 0 8px}
+#habitCard [data-add],#habitDialog [data-week] {color:var(--accent-text);min-width:44px}
+.habitLine {display:flex;align-items:center;border-top:1px solid var(--line);gap:4px}
+.habitLine button,.habitReview,.habitWeek [data-edit] {background:none;color:var(--text);padding:0;text-align:left;overflow-wrap:anywhere}
+.habitLine [data-edit] {min-width:44px;text-align:center;color:var(--muted)}
+.habitLine [data-check] {flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0;font-weight:400}
+.habitLine i {border:2px solid var(--muted);border-radius:50%;width:26px;height:26px;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800}
+.habitLine [aria-pressed=true] i,.habitDays [aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.habitLine small,.habitWeek small {display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:3px}
+.habitLine button>small {margin-left:auto;white-space:nowrap}
+.habitReview {display:flex;justify-content:space-between;align-items:center;width:100%;font-size:14px;color:var(--accent-text);border-top:1px solid var(--line);margin-bottom:-6px}
+.habitReview span,#habitDialog [data-week] {font-size:23px}
+#habitForm label,#habitForm fieldset {display:block;margin:14px 0;border:none;padding:0;min-width:0}
+#habitForm input {display:block;width:100%;margin-top:6px}
+#habitForm [role=alert] {color:var(--red);margin:12px 0}
+.habitDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
+.habitDays button {min-width:0;padding:6px 0;font-size:14px;background:var(--track);color:var(--text);border-radius:10px}
+.habitWeek {margin:12px 0;border-top:1px solid var(--line)}
+#habitDialog .btn-block {margin-top:10px;overflow-wrap:anywhere}
+#habitDialog button:disabled {opacity:.45}

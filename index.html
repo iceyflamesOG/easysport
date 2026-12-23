@@ -63,6 +63,7 @@
     <button id="tileP20" type="button" aria-label="Add 20 g of protein">+20 g</button>
   </div>
 </div>
+<section id="habitCard" class="card" data-tab="today" aria-label="Habits"></section>
 <h2 class="sect" data-tab="today">Training insights</h2>
 <button id="mapJump" type="button" class="card" data-tab="today"><span>Muscle map</span><span id="mapSummary"></span><span aria-hidden="true">›</span></button>
 <div data-tab="today"><button id="recBtn" type="button" class="slim" data-go="recovery"></button></div>
@@ -519,6 +520,7 @@
   <div id="undo" class="undo" role="status"></div>
   <div id="rest" role="timer" aria-live="off" hidden><span id="restText"></span><span><button type="button" data-r="30">+30 s</button><button type="button" data-r="0">Skip</button></span></div>
 </div>
+<dialog id="habitDialog" aria-labelledby="habitTitle"></dialog>
 <dialog id="sheet"><div id="sheetBody"></div></dialog>
 
 <script src="lib.js"></script>

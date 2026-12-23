@@ -2,15 +2,16 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = '5b7378b803e86417';
+const VERSION = '1108f1c9c9510e28';
 const FILES = {
   "anatomy.js": "0b6698676bb89ea7",
-  "app.css": "c4633673e6417824",
-  "app.js": "42b61d6b8edaa597",
+  "app.css": "00034f8d51f4ff51",
+  "app.js": "eb684a3985894fd7",
   "exercises.js": "bdd9d918137f3984",
+  "habits.js": "179bc0019fcbf4e8",
   "health.js": "0fcef778eb4f1f47",
   "icon.png": "f6d21895153ab0d5",
-  "index.html": "400629b9d247cf08",
+  "index.html": "cf4efde4c0ff093b",
   "isaac.js": "45bca0b9dc1fcf52",
   "lib.js": "9c097643b9bd0e52",
   "library.js": "bbd20d86f45a340a",
