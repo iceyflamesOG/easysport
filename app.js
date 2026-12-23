@@ -1455,18 +1455,19 @@ const effort = (S, i, name) => {
   return !data.effort || j < 0 ? '' : `<p class="sub" style="margin-top:12px">Set ${j + 1}: ${data.effort === 'rpe' ? 'how hard, RPE?' : 'how many reps were left?'}</p><div class="chips effort">${[4, 3, 2, 1, 0].map(v => `<button type="button" class="chip" data-i="${i}" data-e="${j}-${v}" aria-pressed="${S[j].e === v}" aria-label="${effText(v)}, set ${j + 1}, ${esc(name)}">${data.effort === 'rpe' ? 10 - v : v === 4 ? '4+' : v}</button>`).join('')}</div>`;
 };
 // Keep the preview and the actual starting targets in sync.
-function templateTarget(x) {
+function templateTarget(x, shorter = false) {
   const want = x.hi || x.fix ? { sets: x.sets, lo: x.reps, hi: x.hi } : null;
-  return suggest(x.name, want) ?? { ...x, lo: x.reps, why: 'Template target · no previous log' };
+  const target = suggest(x.name, want) ?? { ...x, lo: x.reps, why: 'Template target · no previous log' };
+  return shorter && target.sets > 1 ? { ...target, sets: target.sets - 1, light: true } : target;
 }
 
 // adds the template's exercises that aren't in today's list yet, filled from last time; the template itself is unchanged
-function startTemplate(p) {
+function startTemplate(p, shorter = false) {
   const t = day(cur()), have = new Set(t.ex.map(e => e.name.toLowerCase()));
   let added = 0, up = 0;
   for (const x of p.ex) {
     if (have.has(x.name.toLowerCase())) continue;
-    const s = templateTarget(x);
+    const s = templateTarget(x, shorter);
     t.ex.push(newEntry(x.name, { ...s, ss: x.ss }));
     have.add(x.name.toLowerCase()); added++; if (s.up) up++;
   }
@@ -1875,18 +1876,43 @@ $('woCard').addEventListener('click', e => {
   if (k === 'other') pickWorkout();
 });
 const toWeek = () => { show('workout'); $('planCard').scrollIntoView({ block: 'start' }); };
-function heroSheet() {
+function recoveryPanel(template, targets, shorter) {
+  const groups = muscleSets(template.ex), totals = new Map();
+  for (let i = 1; i <= 3; i++) {
+    const logged = muscleSets(data.days[addDays(cur(), -i)]?.ex ?? [], true);
+    for (const [m, n] of logged) if (groups.has(m)) totals.set(m, (totals.get(m) || 0) + n);
+  }
+  const recent = [...totals].sort((a,b) => b[1] - a[1]).map(([m,n]) => esc(cap(m)) + ' · ' + plural(n, 'set'));
+  const health = data.days[cur()]?.health ?? {};
+  const readings = [health.sleep > 0 && hm(health.sleep) + ' sleep', health.rhr > 0 && Number(health.rhr) + ' bpm resting'].filter(Boolean);
+  const count = targets.reduce((n,t) => n + t.sets, 0);
+  const adjustable = shorter || targets.some(t => t.sets > 1);
+  const hint = shorter ? 'One fewer set per exercise, minimum one. Weights and reps stay as shown. Your template stays unchanged.'
+    : adjustable ? 'Feeling tired? Try fewer sets for this workout only.' : '';
+  return `<div class="recoveryPanel">
+    <strong>Recovery check</strong>
+    ${readings.length ? '<div class="sub">' + readings.join(' · ') + '</div>' : ''}
+    <div class="sub">${recent.length ? 'Matching primary muscles over the past 3 days' : 'No matching primary sets logged in the past 3 days.'}</div>
+    ${recent.length ? '<div class="coachPick">' + recent.join(' · ') + '</div>' : ''}
+    ${hint ? '<div>' + hint + '</div>' : ''}
+    ${adjustable ? `<button type="button" class="ghost btn-block" data-s="volume" aria-pressed="${shorter}">${shorter ? 'Restore full session' : 'Try fewer sets'}</button>` : ''}
+    <b>${plural(count,'working set')} planned</b>
+  </div>`;
+}
+function heroSheet(shorter = false) {
   const template = data.templates.find(p => p.ex === heroEx);
+  const targets = template && heroEx.map(e => templateTarget(e, shorter));
   const rows = heroEx.map((e, i) => {
-    const k = e.name.toLowerCase(), target = template && templateTarget(e);
+    const k = e.name.toLowerCase(), target = targets && targets[i];
     const value = target ? `${target.sets} × ${target.reps}${exTag(k).kind === 'time' ? ' s' : ''}${target.kg ? ' @ ' + target.kg + ' kg' : ''}`
       : `${e.sets} × ${e.lo ?? e.reps}${e.hi > (e.lo ?? e.reps) ? '–' + e.hi : ''}`;
     const reason = target && (target.why || (target.up ? target.up + ' · previous target met' : 'Build on your last session'));
     return `<li style="padding:4px 0"><button type="button" class="link row" data-s="ex" data-v="${i}" style="gap:12px">${lib.thumb(lib.entry(k))}<span style="min-width:0"><b>${esc(e.name)}</b><br><span class="sub">${value}</span>${reason ? '<br><span class="' + (target.up ? 'coachPick' : 'sub') + '">' + esc(reason) + '</span>' : ''}</span></button></li>`;
   });
-  openSheet(`${sheetHead(esc($('woTitle').textContent))}${template ? '<p class="label">Suggested starting targets</p>' : ''}<ul>${rows.join('')}</ul>
+  openSheet(`${sheetHead(esc($('woTitle').textContent))}${template ? recoveryPanel(template, targets, shorter) + '<p class="label">Suggested starting targets</p>' : ''}<ul>${rows.join('')}</ul>
     ${template ? '<button type="button" class="btn-block" data-s="begin">Start workout</button>' : ''}`, {
-    begin: () => { closeSheet(); startTemplate(template); },
+    volume: () => { heroSheet(!shorter); $('sheet').querySelector('[data-s=volume]').focus(); },
+    begin: () => { closeSheet(); startTemplate(template, shorter); },
     ex: b => { closeSheet(); openExercise(heroEx[b.dataset.v].name.toLowerCase()); } });
 }
 $('trLog').onclick = () => show('log');
