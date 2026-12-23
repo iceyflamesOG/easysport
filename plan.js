@@ -13,10 +13,14 @@ export function setupPlan(ctx) {
 
   function week() {
     const td = today(), mon = monday(td);
+    const dates = Array.from({length:7}, (_, i) => addDays(mon, i));
+    const scheduled = dates.filter(d => on(d)?.length);
+    const complete = scheduled.filter(d => on(d).every(item => doneItem(item, data.days[d])));
+    $('planProgress').textContent = scheduled.length ? complete.length+' / '+scheduled.length+' days done' : '';
     $('planSub').textContent = active() ? 'Tap a day to move or change it.' : 'Give your workouts a day and Today offers the right one. Runs can share a day with lifting.';
-    $('planList').innerHTML = !active() ? '' : [0, 1, 2, 3, 4, 5, 6].map(n => {
-      const d = addDays(mon, n), L = on(d) ?? [], x = data.days[d], done = L.filter(i => doneItem(i, x)).length, extra = !L.length && worked(x);
-      return `<li${d === td ? ' class="now"' : ''}><button type="button" data-pd="${d}"${d === td ? ' aria-current="date"' : ''}><span>${wday(d).slice(0, 3)}</span><span${L.length ? '' : ' class="sub"'}>${L.length ? esc(L.map(label).join(' + ')) : extra ? 'Extra workout' : 'Rest'}${data.planAt?.[d] ? ' <span class="sub">(this week)</span>' : ''}</span>
+    $('planList').innerHTML = !active() ? '' : dates.map(d => {
+      const L = on(d) ?? [], x = data.days[d], done = L.filter(i => doneItem(i, x)).length, extra = !L.length && worked(x);
+      return `<li${d === td ? ' class="now"' : ''}><button type="button" data-pd="${d}"${d === td ? ' aria-current="date"' : ''}><span class="planDate">${wday(d).slice(0, 3)} <b>${Number(d.slice(-2))}</b></span><span${L.length ? '' : ' class="sub"'}>${L.length ? esc(L.map(label).join(' + ')) : extra ? 'Extra workout' : 'Rest'}${data.planAt?.[d] ? ' <span class="sub">(this week)</span>' : ''}</span>
         ${L.length && done === L.length || extra ? `<span class="okmark">${icon('check', 18)}<span class="sr">done</span></span>` : icon('chevR', 18).replace('class="ic"', 'class="ic chev"')}</button></li>`;
     }).join('');
     $('planBtn').textContent = active() ? 'Edit the weekly plan' : 'Plan my week';

@@ -138,7 +138,7 @@ body:is([data-page=exercise], [data-page=log]) .top { display:none; } /* those s
 #woArt img {display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .hero.art:has([data-region="full"]) .herotext {min-height:clamp(195px,52vw,238px)}
 .hero.art:has([data-region="lower"]) .herotext {min-height:184px}
-#woArt svg[data-region="full"] {transform:scale(1.09);transform-origin:50% 0}
+#woArt svg[data-region="full"] {transform:scale(1.14);transform-origin:50% 0}
 @media (max-width:339px) { .hero.art h2 {font-size:23px} }
 
 .weekrow { display:flex; align-items:center; gap:16px; }
@@ -461,7 +461,7 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 #isaacMap { scroll-margin-top:12px; }
 #isaacMap summary { cursor:pointer; padding:10px 0; }
 #woArt svg { height:100%; width:100%; display:block; }
-#woArt svg[data-region="upper"] {transform:scale(1.3);transform-origin:50% 0}
+#woArt svg[data-region="upper"] {transform:scale(1.43);transform-origin:50% 0}
 #woArt .zone { mix-blend-mode:hard-light; opacity:.87; }
 #isaacMuscle {
   appearance:none; padding-right:30px; line-height:1.35;
@@ -567,9 +567,7 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 
 /* Training and progression */
 .templateTitle {display:flex;align-items:center;gap:8px;letter-spacing:-.03em}
-.templateTitle svg,#tplNew svg {color:var(--accent-text)}
-#tplNew {border:1px solid var(--line);font-weight:700}
-#tplList li {padding-block:14px}
+.templateTitle svg {color:var(--accent-text)}
 #tplList b {letter-spacing:-.015em}
 #tplStatus {margin:8px 0;text-align:center}
 .tabs [aria-current] {position:relative}
@@ -585,3 +583,46 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @keyframes sheetEnter {from {opacity:0;transform:translateY(16px)}}
 @keyframes tabEnter {from {transform:scaleX(.25)}}
 @keyframes helmetEnter {from {opacity:0;transform:scale(.6) rotate(-12deg)} 65% {transform:scale(1.12)}}
+
+/* Today */
+#woCard.art .workoutIntro:before {mask-image:linear-gradient(to top,transparent,#000 32%)}
+#woSub {text-wrap:balance}
+#woArt img {transform:scale(1.08);transform-origin:top center}
+#woMus {font-size:14px;line-height:1.45;margin-top:8px;color:var(--text)}
+#weekStats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;text-align:center;white-space:normal;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+#weekStats span+span {border-left:1px solid var(--line)}
+#weekStats b {display:block;font-size:20px;letter-spacing:-.03em;color:var(--text)}
+#weekCard .gline>.ic:first-child {color:var(--accent-text)}
+#goalCards .target {background:linear-gradient(145deg,color-mix(in srgb,var(--meter) 8%,var(--card)),var(--card) 65%)}
+@property --arc {syntax:'<angle>';inherits:true;initial-value:0deg}
+@media (prefers-reduced-motion:no-preference) {#goalCards .gpct {transition:--arc .4s ease-out}}
+
+/* Training */
+.pagehead[data-tab=workout] h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
+#libBtn,#planCard {border-radius:20px}
+#libBtn {background:radial-gradient(ellipse at 12% 40%,color-mix(in srgb,var(--fill) 16%,transparent),transparent 65%),var(--card);gap:8px}
+#libBtn img {height:98px}
+#libBtn b {font-size:21px;letter-spacing:-.03em}
+#libCount,#planProgress {color:var(--accent-text);font-size:13px;font-weight:650}
+.planHead {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.planHead h2 {margin:0;letter-spacing:-.03em}
+#planList button {padding:6px 8px;gap:12px;border-radius:12px}
+#planList .now button {background:color-mix(in srgb,var(--fill) 9%,var(--card))}
+.planDate {display:grid;justify-items:center;text-transform:uppercase;font-size:10px;font-weight:650;letter-spacing:.08em;color:var(--muted)}
+.planDate b {font-size:17px;letter-spacing:0;font-variant-numeric:tabular-nums}
+#templates {background:none;border:0;padding:0;margin-top:22px}
+#tplNew {font-weight:700;background:var(--accent);color:var(--on-accent);border:0}
+#tplNew svg {color:inherit}
+#tplList {display:grid;gap:12px}
+#tplList .templateCard {display:block;padding:0 12px 6px;border:1px solid var(--line);border-radius:20px;background:var(--card);min-width:0}
+.templateCard [data-tpl] {display:flex;align-items:center;width:100%;gap:14px;padding-block:12px;color:var(--text)}
+.templateArt {display:grid;place-items:center;flex:none;width:clamp(72px,22vw,98px);height:98px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse,#383f49,#14181d);color:#c4f042}
+.templateArt svg:not(.ic) {width:100%;height:94px;display:block}
+.templateArt .zone {mix-blend-mode:hard-light;opacity:.87}
+.templateCopy {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.templateCopy b {font-size:19px;line-height:1.2}
+.templateMuscles {font-size:14px;font-weight:550}
+.templateActions {display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:6px}
+.templateActions .sub {flex:1;font-size:13px}
+.templateActions [data-del] {min-width:44px;min-height:44px;background:transparent;color:var(--muted);padding:0}
+.templateActions .start {min-height:44px}
