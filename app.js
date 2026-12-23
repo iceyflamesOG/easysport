@@ -248,7 +248,8 @@ function show(tab) {
   restClock();
   if (tab !== 'exercise') lib.stop();
   if (tab === 'settings') lib.storage();
-  if (['history', 'athlete', 'year', 'recovery', 'settings', 'library', 'exercise', 'workout'].includes(tab)) render(); // those screens are only drawn while shown; the note is saved without a render, so the day card catches up here
+  if (!document.body.classList.contains('ready') || ['log', 'history', 'athlete', 'year', 'recovery', 'settings', 'library', 'exercise', 'workout'].includes(tab)) render(); // those screens are only drawn while shown; the note is saved without a render, so the day card catches up here
+  else if (tab === 'food') renderFood(day(cur()));
 }
 
 // Rest clock: counts down to a stored end time, so it stays right after the phone sleeps or the app reloads.
@@ -595,13 +596,17 @@ let exKeys = [], exOpen = null; // names array (rebuilt every render) and the lo
 const shortDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 // pts: [{d, v, pr}] oldest first; x follows real dates so gaps between sessions show
 function chart(name, pts, unit, title = `${name} ${unit === 'kg' ? 'best weight' : 'best reps'}`, per = 'session') {
-  const W = 300, L = 48, R = 292, T = 14, B = 118;
+  const W = 300, R = 292, T = 14, B = 118;
   const vs = pts.map(p => p.v), lo = Math.min(...vs), hi = Math.max(...vs);
+  const L = Math.max(48, 9 + 7 * (String(hi).length + unit.length + 1));
   const t0 = new Date(pts[0].d + 'T12:00'), span = new Date(pts.at(-1).d + 'T12:00') - t0;
   const x = p => span ? L + (R - L) * (new Date(p.d + 'T12:00') - t0) / span : (L + R) / 2;
   const y = v => hi > lo ? B - (B - T) * (v - lo) / (hi - lo) : (T + B) / 2;
   const label = pts.length === 1 ? `${title}, ${hi} ${unit}, 1 ${per}` : `${title}, ${lo} to ${hi} ${unit} over ${pts.length} ${per}s`;
-  return `<svg class="chart" viewBox="0 0 ${W} 140" role="img" aria-label="${esc(label)}">
+  const latest = pts.at(-1), change = Math.round((latest.v-pts[0].v)*100)/100;
+  const summary = pts.length > 1 ? `<p class="trendSummary"><b>${latest.v} ${esc(unit)}</b><span>${change>0?'+':''}${change} ${esc(unit)} since ${shortDate(pts[0].d)}</span></p>` : '';
+  return `${summary}<svg class="chart" viewBox="0 0 ${W} 140" role="img" aria-label="${esc(label)}">
+    <path d="M${L} ${T}H${R} M${L} ${(T+B)/2}H${R} M${L} ${B}H${R}" stroke="var(--line)" stroke-dasharray="3 4"/>
     <polyline points="${pts.map(p => `${x(p)},${y(p.v)}`).join(' ')}" fill="none" stroke="var(--accent-text)" stroke-width="2.5" stroke-linejoin="round"/>
     ${pts.map(p => `<circle cx="${x(p)}" cy="${y(p.v)}" r="${p.pr ? 6 : 4}" fill="${p.pr ? 'var(--green-text)' : 'var(--accent-text)'}"/>`).join('')}
     <text x="${L - 8}" y="${y(hi) + 4}" text-anchor="end">${hi} ${unit}</text>
@@ -689,6 +694,7 @@ function timeMachine(prs, st) {
 let waterFrame;
 const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id+'Pct').style.setProperty('--arc', Math.min(1,Math.max(0,p))*360+'deg'); $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
 const tracksProt = () => data.prot !== 'off';
+let lastIllustration = null;
 let heroEx = [], heroDo = () => {}; // what the workout card shows and what its button does
 // minutes: about 40 s a set (timed sets their own length), the rest you set, and a minute to change over; to the nearest five
 const lengthOf = L => Math.max(5, Math.round(L.reduce((a, x) => a + x.sets * ((exTag(x.name.toLowerCase()).kind === 'time' ? x.reps : 40) + restLen(x)) + 60, 0) / 300) * 5);
@@ -822,7 +828,8 @@ function render() {
   // protein: same shape, grams against the day's stamped goal
   const prot = protOf(t), pg = t.pg ?? pGoal();
   $('proteinTitle').textContent = active ? `Food ${when}` : new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  renderFood(t); renderRecovery(when);
+  if (document.body.dataset.page === 'food') renderFood(t);
+  renderRecovery(when);
   setRing('pFill', prot / pg, 'var(--fill)');
   goalBar('hp', prot, pg); $('protCard').hidden = !tracksProt(); $('goalCards').classList.toggle('one', !tracksProt());
   $('pText').textContent = `${prot}/${pg} g`;
@@ -855,7 +862,8 @@ function render() {
   $('wkText').textContent = `${wc} of ${wg} workouts`;
   $('weekCard').setAttribute('aria-label', `This week, ${wc} of ${wg} workouts. Open progress`);
   lib.list(); if (!$('planCard').hidden) plan.week();
-  if (!$('cal').closest('[data-tab]').hidden) weekReport(prs);
+  const inProgress = document.body.dataset.page === 'history';
+  if (inProgress) weekReport(prs);
 
   // workout card: in progress, done, next template, or a plain start; follows the logged day
   const setsAll = t.ex.reduce((s, e) => s + e.sets, 0), setsDone = t.ex.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0);
@@ -874,8 +882,12 @@ function render() {
     heroEx = ex;
     const art = !ex.length && cardio === 'run' ? 'run' : artFor(ex);
     $('woArt').hidden = !art; $('woCard').classList.toggle('art', !!art);
-    $('woArt').innerHTML = art === 'run' ? '<img src="media/isaac-run.webp" alt="">' :
+    const illustration = art === 'run' ? '<img src="media/isaac-run.webp" alt="">' :
       art ? workoutArt(art, ex, lib.entry, equipped) : "";
+    if (illustration !== lastIllustration) {
+      $('woArt').innerHTML = illustration;
+      lastIllustration = illustration;
+    }
   };
   wb.className = 'btn-block big'; heroDo = () => show('log');
   $('woBar').hidden = !cx;
@@ -887,7 +899,7 @@ function render() {
     $('woBar').setAttribute('aria-label', `${setsDone} of ${setsAll} sets done`);
   } else if (planC && !planT && !t.ex.length) {
     hero('Next workout', plan.label(planC), 'Planned for today', '', 'Log it', [['week', 'View week']], [], planC.c);
-    heroDo = () => { cType = planC.c; show('log'); render(); $('cMin').value = planC.min ?? ''; $('cKm').value = planC.km ?? ''; $('cardioForm').scrollIntoView({ block: 'center' }); };
+    heroDo = () => { cType = planC.c; show('log'); $('cMin').value = planC.min ?? ''; $('cKm').value = planC.km ?? ''; $('cardioForm').scrollIntoView({ block: 'center' }); };
   } else if (worked(t) && !next) { // strength all ticked, or cardio only
     const cs = (t.cardio ?? []).map(c => `${CARDIO[c.type]} ${c.min} min`);
     hero('Today', 'Workout done', [t.t0 && workoutLen(t, false), t.ex.length && plural(setsAll, 'set'), ...cs].filter(Boolean).join(' · '), planC ? `Still planned: ${plan.label(planC)}` : '', 'View workout', todays ? [['week', 'View week']] : [], t.ex, t.cardio?.at(-1)?.type);
@@ -912,42 +924,46 @@ function render() {
     <span class="sub">${icon('droplet', 14)} ${plural(wa, 'day')}</span>`;
   $('tileStreak').setAttribute('aria-label', `Streak, ${plural(ws, 'week')}, ${plural(wc, 'workout')} this week, water ${plural(wa, 'day')}. Open progress`);
 
-  // Body card: weight and measurements for the logged day; the chart skips days without the chosen value
-  $('bw').value = t.bw ?? '';
-  for (const i of document.querySelectorAll('[data-meas]')) if (document.activeElement !== i) i.value = t.meas?.[i.dataset.meas] ?? '';
-  $('bwLabel').innerHTML = `${icon('scale', 16)}Body${active ? ` · ${shortDate(active)}` : ''}`;
-  const bwLast = lastBw();
-  $('bwNow').textContent = bwLast ? `${bwLast} kg` : 'Add weight';
-  const bk = bodyK, bv = x => bk === 'bw' ? x.bw : x.meas?.[bk];
-  for (const b of $('bodySeg').children) b.setAttribute('aria-pressed', b.dataset.k === bk);
-  const bws = Object.keys(data.days).sort().filter(d => bv(data.days[d])).map(d => ({ d, v: bv(data.days[d]) }));
-  $('bwChart').innerHTML = bws.length ? chart('', bws, bk === 'bw' ? 'kg' : 'cm', bk === 'bw' ? 'Body weight' : cap(bk), 'day')
-    : `<p class="sub">Log your ${bk === 'bw' ? 'weight' : bk} to see a trend.</p>`;
-  // last 12 weeks including this one, each point dated by its Monday; empty weeks are 0
-  const weeks = Array.from({ length: 12 }, (_, i) => {
-    const d = addDays(mon, (i - 11) * 7);
-    return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).filter(lifted).reduce((a, e) => a + e.sets, 0), 0) };
-  });
-  $('setsCard').classList.toggle('off', weeks.every(w => !w.v));
-  $('setsNow').textContent = `${weeks.at(-1).v} this week`;
-  $('setsChart').innerHTML = weeks.some(w => w.v) ? chart('', weeks, 'sets', 'Sets per week', 'week') : '';
+  if (inProgress) {
+    // Body card: weight and measurements for the logged day; the chart skips days without the chosen value
+    if (document.activeElement !== $('bw')) $('bw').value = t.bw ?? '';
+    for (const i of document.querySelectorAll('[data-meas]')) if (document.activeElement !== i) i.value = t.meas?.[i.dataset.meas] ?? '';
+    $('bwLabel').innerHTML = `${icon('scale', 16)}Body${active ? ` · ${shortDate(active)}` : ''}`;
+    const bwLast = lastBw();
+    $('bwNow').textContent = bwLast ? `${bwLast} kg` : 'Add weight';
+    const bk = bodyK, bv = x => bk === 'bw' ? x.bw : x.meas?.[bk];
+    for (const b of $('bodySeg').children) b.setAttribute('aria-pressed', b.dataset.k === bk);
+    const bws = Object.keys(data.days).sort().filter(d => bv(data.days[d])).map(d => ({ d, v: bv(data.days[d]) }));
+    $('bwChart').innerHTML = bws.length ? chart('', bws, bk === 'bw' ? 'kg' : 'cm', bk === 'bw' ? 'Body weight' : cap(bk), 'day')
+      : `<p class="sub">Log your ${bk === 'bw' ? 'weight' : bk} to see a trend.</p>`;
+    // last 12 weeks including this one, each point dated by its Monday; empty weeks are 0
+    const weeks = Array.from({ length: 12 }, (_, i) => {
+      const d = addDays(mon, (i - 11) * 7);
+      return { d, v: [0, 1, 2, 3, 4, 5, 6].reduce((s, j) => s + (data.days[addDays(d, j)]?.ex ?? []).filter(lifted).reduce((a, e) => a + e.sets, 0), 0) };
+    });
+    $('setsCard').classList.toggle('off', weeks.every(w => !w.v));
+    $('setsNow').textContent = `${weeks.at(-1).v} this week`;
+    $('setsChart').innerHTML = weeks.some(w => w.v) ? chart('', weeks, 'sets', 'Sets per week', 'week') : '';
+  }
 
   if (document.body.dataset.page === 'settings') backupState();
   backupTip(st.w);
 
-  const y = calMonth.getFullYear(), m = calMonth.getMonth();
-  for (const b of $('calSeg').children) b.setAttribute('aria-pressed', (b.dataset.c === 'week') === !!calWeek);
-  $('calTitle').textContent = calWeek ? calWeek === mon ? 'This week' : `${shortDate(calWeek)} – ${shortDate(addDays(calWeek, 6))}` : calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-  $('calPrev').setAttribute('aria-label', `Previous ${calWeek ? 'week' : 'month'}`); $('calNext').setAttribute('aria-label', `Next ${calWeek ? 'week' : 'month'}`); $('calNext').disabled = !!calWeek && calWeek >= mon;
-  $('cal').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<span class="sub" aria-hidden="true">${w}</span>`).join('') +
-    (calWeek ? '' : '<span></span>'.repeat((new Date(y, m, 1).getDay() + 6) % 7)) +
-    Array.from({ length: calWeek ? 7 : new Date(y, m + 1, 0).getDate() }, (_, i) => {
-      const dt = calWeek ? new Date(addDays(calWeek, i) + 'T12:00') : new Date(y, m, i + 1), d = dt.toLocaleDateString('en-CA'), w = workedOut(d), g = waterHit(d);
-      const label = [dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (w || g ? ':' : ''),
-        [w && 'workout', g && 'water goal'].filter(Boolean).join(', ')].join(' ').trim();
-      return `<button type="button" data-day="${d}" aria-label="${label}" aria-pressed="${d === calDay}"
-        class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't ' : ''}${d === calDay ? 'sel' : ''}"><i>${dt.getDate()}</i></button>`;
-    }).join('');
+  if (inProgress) {
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    for (const b of $('calSeg').children) b.setAttribute('aria-pressed', (b.dataset.c === 'week') === !!calWeek);
+    $('calTitle').textContent = calWeek ? calWeek === mon ? 'This week' : `${shortDate(calWeek)} – ${shortDate(addDays(calWeek, 6))}` : calMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    $('calPrev').setAttribute('aria-label', `Previous ${calWeek ? 'week' : 'month'}`); $('calNext').setAttribute('aria-label', `Next ${calWeek ? 'week' : 'month'}`); $('calNext').disabled = !!calWeek && calWeek >= mon;
+    $('cal').innerHTML = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(w => `<span class="sub" aria-hidden="true">${w}</span>`).join('') +
+      (calWeek ? '' : '<span></span>'.repeat((new Date(y, m, 1).getDay() + 6) % 7)) +
+      Array.from({ length: calWeek ? 7 : new Date(y, m + 1, 0).getDate() }, (_, i) => {
+        const dt = calWeek ? new Date(addDays(calWeek, i) + 'T12:00') : new Date(y, m, i + 1), d = dt.toLocaleDateString('en-CA'), w = workedOut(d), g = waterHit(d);
+        const label = [dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + (w || g ? ':' : ''),
+          [w && 'workout', g && 'water goal'].filter(Boolean).join(', ')].join(' ').trim();
+        return `<button type="button" data-day="${d}" aria-label="${label}" aria-pressed="${d === calDay}"
+          class="${w ? 'w ' : ''}${g ? 'g ' : ''}${d === today() ? 't ' : ''}${d === calDay ? 'sel' : ''}"><i>${dt.getDate()}</i></button>`;
+      }).join('');
+  }
 
   // year in review: linked from Progress and Profile
   const years = yearsWithData();
@@ -1178,28 +1194,33 @@ function render() {
   $('logTpls').innerHTML = data.templates.map((p, i) =>
     `<li><span>${esc(p.name)}</span><button type="button" class="start btn-sm" data-start="${i}" aria-label="Start ${esc(p.name)}">Start</button></li>`).join('');
 
-  const names = new Set([...Object.values(data.days).flatMap(d => d.ex.map(e => e.name)), ...lib.all().map(x => x.name)]);
-  $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
+  if (onLog()) {
+    const names = new Set([...Object.values(data.days).flatMap(d => d.ex.map(e => e.name)), ...lib.all().map(x => x.name)]);
+    $('exNames').innerHTML = [...names].map(n => `<option value="${esc(n)}">`).join('');
+  }
 
-  // the tapped calendar day: water, protein, body weight and the workout
-  const x = data.days[calDay];
-  $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
-  const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
-  $('dayInfo').innerHTML = (!x || !x.water && !x.ex.length && !worked(x) && !x.bw && !x.meas && !x.note && !protOf(x) && !x.food?.length && !x.health ? '<p class="sub">Nothing logged this day.</p>' :
-    `<p class="row" style="flex-wrap:wrap;gap:4px 12px"><span style="color:var(--water-text)">${icon('droplet', 16)}</span>${litres(x.water)}/${litres(x.goal ?? data.goal)} L${
-      protOf(x) > 0 ? `<span><span style="color:var(--accent-text)">${icon('utensils', 16)}</span> ${protOf(x)}/${x.pg ?? pGoal()} g${x.food?.length ? ` · ${int(foodSum(x, 'k'))} kcal` : ''}</span>` : ''}${
-      x.bw ? `<span>${icon('scale', 16)} ${x.bw} kg</span>` : ''}</p>` +
-    (x.health ? `<p class="sub" style="margin-top:4px">${icon('moon', 16)} ${healthText(x.health)}</p>` : '') +
-    (x.meas ? `<p class="sub" style="margin-top:4px">${MEAS.filter(k => x.meas[k]).map(k => `${cap(k)} ${x.meas[k]}`).join(' · ')} cm</p>` : '') +
-    (x.ex.length ? `<div class="fold" style="margin-top:8px"><details id="dayEx"${dayOpen ? ' open' : ''}><summary><span class="sub" style="flex:1">${icon('dumbbell', 16)} ${plural(x.ex.length, 'exercise')}${len}</span><i class="chev">${icon('chevR')}</i></summary><ul style="margin-top:8px">${x.ex.map(e =>
-      `<li><span><b>${link(e)}</b>${cup(e)}<br><span class="sub">${fmt(e)}</span></span>
-       <span class="sub">${e.done === undefined ? '' : e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`}</span></li>`).join('')}</ul></details></div>`
-      : x.cardio ? '' : '<p class="sub" style="margin-top:8px">No workout.</p>') +
-    (x.cardio ? `<p class="sub" style="margin:8px 0 0">${icon('timer', 16)} Cardio</p><ul>${x.cardio.map(c => `<li><span>${cardioText(c)}</span></li>`).join('')}</ul>` : '') +
-    // free text: always through esc()
-    (x.note ? `<p class="sub" style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</p>` : '')) +
-    (calDay < today() ? `<button id="editDay" type="button" class="ghost btn-block" style="margin-top:12px">${icon('pencil', 16)}Edit this day</button>` : '');
+  if (inProgress) {
+    // the tapped calendar day: water, protein, body weight and the workout
+    const x = data.days[calDay];
+    $('dayTitle').textContent = new Date(calDay + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    // workout length from the first to the last set tick; under 4 h, so a forgotten tick late at night doesn't count
+    const len = x?.t0 && x.t1 - x.t0 >= 6e4 && x.t1 - x.t0 < 4 * 36e5 ? ` · ${minutes(x.t0, x.t1)} min` : '';
+    $('dayInfo').innerHTML = (!x || !x.water && !x.ex.length && !worked(x) && !x.bw && !x.meas && !x.note && !protOf(x) && !x.food?.length && !x.health ? '<p class="sub">Nothing logged this day.</p>' :
+      `<p class="row" style="flex-wrap:wrap;gap:4px 12px"><span style="color:var(--water-text)">${icon('droplet', 16)}</span>${litres(x.water)}/${litres(x.goal ?? data.goal)} L${
+        protOf(x) > 0 ? `<span><span style="color:var(--accent-text)">${icon('utensils', 16)}</span> ${protOf(x)}/${x.pg ?? pGoal()} g${x.food?.length ? ` · ${int(foodSum(x, 'k'))} kcal` : ''}</span>` : ''}${
+        x.bw ? `<span>${icon('scale', 16)} ${x.bw} kg</span>` : ''}</p>` +
+      (x.health ? `<p class="sub" style="margin-top:4px">${icon('moon', 16)} ${healthText(x.health)}</p>` : '') +
+      (x.meas ? `<p class="sub" style="margin-top:4px">${MEAS.filter(k => x.meas[k]).map(k => `${cap(k)} ${x.meas[k]}`).join(' · ')} cm</p>` : '') +
+      (x.ex.length ? `<div class="fold" style="margin-top:8px"><details id="dayEx"${dayOpen ? ' open' : ''}><summary><span class="sub" style="flex:1">${icon('dumbbell', 16)} ${plural(x.ex.length, 'exercise')}${len}</span><i class="chev">${icon('chevR')}</i></summary><ul style="margin-top:8px">${x.ex.map(e =>
+        `<li><span><b>${link(e)}</b>${cup(e)}<br><span class="sub">${fmt(e)}</span></span>
+         <span class="sub">${e.done === undefined ? '' : e.done >= e.sets ? '✓' + (e.feel ? ` · ${FEELS[e.feel - 1]}` : '') : `${e.done}/${e.sets} sets`}</span></li>`).join('')}</ul></details></div>`
+        : x.cardio ? '' : '<p class="sub" style="margin-top:8px">No workout.</p>') +
+      (x.cardio ? `<p class="sub" style="margin:8px 0 0">${icon('timer', 16)} Cardio</p><ul>${x.cardio.map(c => `<li><span>${cardioText(c)}</span></li>`).join('')}</ul>` : '') +
+      // free text: always through esc()
+      (x.note ? `<p class="sub" style="margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note)}</p>` : '')) +
+      (calDay < today() ? `<button id="editDay" type="button" class="ghost btn-block" style="margin-top:12px">${icon('pencil', 16)}Edit this day</button>` : '');
+  }
+
   // never overwrite what's being typed
   if (document.activeElement !== $('note')) $('note').value = t.note ?? '';
   $('cardioTypes').innerHTML = Object.entries(CARDIO).map(([k, v]) =>
@@ -1261,7 +1282,27 @@ $('bw').onchange = e => {
   save(); render();
 };
 $('weekGoal').onchange = e => { const g = parseInt(e.target.value); if (g >= 1 && g <= 7) { data.weekGoal = day().wg = g; save(); } render(); };
-$('cal').onclick = e => { const b = e.target.closest('[data-day]'); if (b) { calDay = b.dataset.day; render(); } };
+$('cal').onclick = e => {
+  const b = e.target.closest('[data-day]');
+  if (!b) return;
+  calDay = b.dataset.day;
+  render();
+  $('cal').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+};
+// Move through the calendar without tabbing through every date.
+$('cal').onkeydown = e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || !e.target.dataset.day) return;
+  const by = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[e.key];
+  if (!by) return;
+  e.preventDefault();
+  const next = addDays(e.target.dataset.day, by);
+  if (next > today()) return;
+  calDay = next;
+  if (calWeek) calWeek = monday(next);
+  else calMonth = new Date(next.slice(0,7)+'-01T12:00');
+  render();
+  $('cal').querySelector('[aria-pressed=true]')?.focus();
+};
 const calStep = n => { if (calWeek) calWeek = addDays(calWeek, 7 * n); else calMonth.setMonth(calMonth.getMonth() + n); render(); };
 $('calPrev').onclick = () => calStep(-1);
 $('calNext').onclick = () => calStep(1);
@@ -1428,7 +1469,7 @@ function startTemplate(p) {
   if (!all.some(s => s.d === cur() && s.n === p.name && s.i === i)) // a second Start must not overwrite the date from before the first
     localStorage.setItem('easysport-started', JSON.stringify([{ d: cur(), i, n: p.name, was: p.lastUsed }, ...all].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 20)));
   addOpen = false;
-  save(); render(); show('log');
+  save(); show('log');
   if (active && added) rewards(); // today's rewards wait for the first tick
   if (up) toast(`${plural(up, 'exercise')} moved up`);
   else if (!added) toast(`${p.name} is already in today's list`);
@@ -1671,7 +1712,7 @@ $('renameForm').onsubmit = e => {
   $('undo').innerHTML = `<span>Renamed to ${esc(name)}</span><button type="button">Undo</button>`;
 };
 $('editDone').onclick = () => { active = null; addOpen = false; resetForm(); render(); };
-$('dayInfo').onclick = e => { if (e.target.id === 'editDay') { active = calDay; resetForm(); render(); show('log'); } };
+$('dayInfo').onclick = e => { if (e.target.id === 'editDay') { active = calDay; resetForm(); show('log'); } };
 // an inline field, not prompt(): some in-app browsers don't support pop-ups
 $('tplForm').onsubmit = e => {
   e.preventDefault();
@@ -1867,8 +1908,17 @@ $('updBtn').onclick = async () => { asked = true; await store.busy; reg?.waiting
 let sheetActs = {};
 function openSheet(html, acts) {
   sheetActs = acts;
+  const dialog = $('sheet');
   $('sheetBody').innerHTML = html;
-  if (!$('sheet').open) { $('sheet').showModal(); $('sheet').scrollTop = 0; }
+  const heading = dialog.querySelector('h2');
+  if (heading) {
+    heading.id = 'sheetHeading';
+    heading.tabIndex = -1;
+    dialog.setAttribute('aria-labelledby',heading.id);
+  } else dialog.removeAttribute('aria-labelledby');
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  heading?.focus({preventScroll:true});
 }
 const closeSheet = () => $('sheet').close();
 $('sheet').onclick = e => {
@@ -2416,15 +2466,15 @@ const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logge
       x = newEntry(name, s); for (const q of x.s) q.d = false; syncEntry(x);
       t.ex.push(x); save(); toast('Added to workout');
     }
-    openEx = x; addOpen = false; exOpen = null; resetForm(); render(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
+    openEx = x; addOpen = false; exOpen = null; resetForm(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
   } });
 const renderHabits = setupHabits({ $, data, esc, uid, today, cur, shortDate, monday, addDays, save, render, rewards });
 const renderIsaac = setupIsaac({ $, show, render });
 const plan = setupPlan({ $, esc, icon, data, cap, plural, today, addDays, monday, CARDIO, shares, worked, save, render, openSheet, closeSheet, sheetHead, choice, toast, num, start: startTemplate,
   openDay: d => { calDay = d; calWeek = monday(d); show('history'); } });
 setupOnboarding({ $, esc, data, cap, plural, PROGRAMMES, progTemplates, progInfo, lengthOf, exTag, uid, plan: () => plan, day, today, pGoal, save, render, show });
-render();
-document.body.classList.add('ready');
+// Select the initial page before rendering so hidden screens stay idle.
 const lastTab = sessionStorage.getItem('easysport-tab');
 show(needSetup ? 'setup' : TABS.includes(lastTab) ? lastTab : 'today');
+document.body.classList.add('ready');
 serviceWorker();

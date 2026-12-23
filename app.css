@@ -469,8 +469,9 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
   background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%; background-repeat:no-repeat; background-size:5px 5px;
 }
 
+/* Shared page titles */
+.pagehead h1 {font-size:clamp(30px,9.3vw,36px);font-weight:800;letter-spacing:-.05em}
 /* Training dashboard */
-.pagehead[data-tab=today] h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
 #woCard {border-radius:24px;background:radial-gradient(ellipse at 87% 24%,#b5e55328,transparent 52%),linear-gradient(125deg,var(--card) 50%,#84975c1a);border:1px solid var(--line)}
 #woCard.art .workoutIntro:before {content:'';position:absolute;inset:-18px -16px 0 55%;background:repeating-linear-gradient(110deg,transparent 0 25px,#b6d68515 26px 34px);z-index:-2}
 #woLabel {color:var(--accent-text);font-size:11px;letter-spacing:.14em;font-weight:800}
@@ -598,7 +599,6 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @media (prefers-reduced-motion:no-preference) {#goalCards .gpct {transition:--arc .4s ease-out}}
 
 /* Training */
-.pagehead[data-tab=workout] h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
 #libBtn,#planCard {border-radius:20px}
 #libBtn {background:radial-gradient(ellipse at 12% 40%,color-mix(in srgb,var(--fill) 16%,transparent),transparent 65%),var(--card);gap:8px}
 #libBtn img {height:98px}
@@ -662,7 +662,6 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @keyframes waterSplash {0% {transform:translateX(-50%)} 60% {transform:translate(-14%,9px)} 100% {transform:translate(0,0)}}
 
 /* Nutrition and Progress */
-.pagehead:is([data-tab=food],[data-tab=history]) h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
 section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
 #fuel,#wkReport {background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--fill) 10%,transparent),transparent 65%),var(--card)}
 .energy {display:flex;align-items:center;gap:clamp(12px,5vw,24px)}
@@ -769,3 +768,29 @@ section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
 #doneCard .next {overflow-wrap:anywhere}
 #rest #restText {padding:0 4px 0 0;text-align:left;color:var(--accent-text);font-variant-numeric:tabular-nums}
 #rest>span {display:flex;flex:none}
+
+/* Accessible navigation and consistent surfaces */
+.skipMain {position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:12px;z-index:100;padding:12px;background:var(--accent);color:var(--on-accent);border-radius:12px;font-weight:700;transform:translateY(calc(-100% - env(safe-area-inset-top) - 24px))}
+.skipMain:focus {transform:none}
+#mainContent:focus {outline:none}
+main :is(button,input,select,textarea,summary,a):focus-visible {scroll-margin-block:72px calc(env(safe-area-inset-bottom) + 100px)}
+body.resting main :focus-visible {scroll-margin-bottom:calc(env(safe-area-inset-bottom) + 164px)}
+#goalCards button:focus-visible {outline-offset:-2px}
+:is(input,select,textarea):focus-visible {outline:2px solid var(--accent-text);outline-offset:1px}
+#sheetHeading:focus {outline:none}
+dialog {max-height:86dvh;scroll-padding:16px}
+section.fold {border-radius:18px}
+.fold summary .chev {transition:transform .18s ease}
+.trendSummary {display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);margin:12px 0 6px}
+.trendSummary b {font-size:21px;letter-spacing:-.03em;color:var(--text)}
+.chart {padding-block:6px}
+@media (prefers-reduced-motion:no-preference) {
+  .pagehead:not([hidden]) h1 {animation:titleEnter .17s ease-out}
+  @keyframes titleEnter {from {transform:translateY(4px);opacity:.7}}
+}
+@media (forced-colors:active) {
+  .bar i,#weekPlot i {background:Highlight}
+  #weekPlot i+i {background:CanvasText}
+  .tabs [aria-current],button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
+  .chart polyline,.chart circle {stroke:CanvasText}
+}
