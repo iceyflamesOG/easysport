@@ -41,7 +41,7 @@ export function setupLibrary(ctx) {
   // the stripes for supporting muscles are one pattern in index.html
   // roles: {muscle: 1 main | 2 supporting}; box: part of the picture to show
   const body = (side, roles, { box = `0 0 ${ANATOMY.w} ${ANATOMY.h}`, label, tap } = {}) => `<svg viewBox="${box}" data-side="${side}" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} preserveAspectRatio="xMidYMid ${tap || label ? 'meet' : 'slice'}">
-    <image href="media/body-${side}.webp" width="${ANATOMY.w}" height="${ANATOMY.h}"/>${Object.entries(ANATOMY[side].parts).map(([m, d]) => roles[m] || tap ? `<path d="${d}" data-m="${m}" class="m${roles[m] ?? 0}"/>` : '').join('')}</svg>`;
+    <image href="media/isaac-${side}.webp" width="${ANATOMY.w}" height="${ANATOMY.h}"/>${Object.entries(ANATOMY[side].parts).map(([m, d]) => roles[m] || tap ? `<path d="${d}" data-m="${m}" class="m${roles[m] ?? 0}"/>` : '').join('')}</svg>`;
   const rolesOf = x => Object.fromEntries([...x.supporting.map(m => [m, 2]), ...x.primary.map(m => [m, 1])]);
   const sideOf = x => x.primary.length && !BODY[x.primary[0]][1].startsWith('front') ? 'back' : 'front';
   const both = x => { const r = rolesOf(x), say = `Main: ${names(x.primary)}.${x.supporting.length ? ` Supporting: ${names(x.supporting)}.` : ''}`; return `<div class="bodies"><figure>${body('front', r, { label: `Front of the body. ${say}` })}</figure><figure>${body('back', r, { label: `Back of the body. ${say}` })}</figure></div>`; };
@@ -49,8 +49,8 @@ export function setupLibrary(ctx) {
     const v = MEDIA[x.id]?.views[0];
     if (v) return `<span class="thumb"><img src="media/${v.poster}" alt="" loading="lazy" decoding="async" width="60" height="60"></span>`;
     if (!x.primary.length) return `<span class="thumb" style="display:grid;place-items:center;color:#A4ADBA">${icon('dumbbell')}</span>`;
-    const m = x.primary[0], y = AREAS.legs.includes(m) ? (['calves', 'shins'].includes(m) ? 740 : 460) : ['abs', 'obliques', 'erectors', 'serratus'].includes(m) ? 230 : 110;
-    return `<span class="thumb">${body(sideOf(x), rolesOf(x), { box: `60 ${y} 420 420` })}</span>`;
+    const m = x.primary[0], y = AREAS.legs.includes(m) ? (['calves', 'shins'].includes(m) ? 464 : 290) : ['abs', 'obliques', 'erectors', 'serratus'].includes(m) ? 145 : 70;
+    return `<span class="thumb">${body(sideOf(x), rolesOf(x), { box: `58 ${y} 264 264` })}</span>`;
   };
   // the muscle under a finger, or the nearest one within about 22 px: narrow muscles are hard to hit
   function muscleAt(svg, e) {

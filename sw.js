@@ -2,18 +2,19 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = '99d2153fa7cd79e1';
+const VERSION = '63e065db02a24c14';
 const FILES = {
-  "anatomy.js": "bad662eaf65146f3",
-  "app.css": "e7c0d7b4e7914797",
-  "app.js": "aa53e6d2c0878af8",
+  "anatomy.js": "0b6698676bb89ea7",
+  "app.css": "2d963cb76c2c260c",
+  "app.js": "1636fe39b693445f",
   "exercises.js": "0805805173dec64d",
   "health.js": "0fcef778eb4f1f47",
-  "icon.png": "219f43f89e00e9cd",
-  "index.html": "73f19393a80ed110",
+  "icon.png": "f6d21895153ab0d5",
+  "index.html": "e1838d0b8e95fe09",
+  "isaac.js": "45bca0b9dc1fcf52",
   "lib.js": "f729d73f18f30431",
-  "library.js": "ab870bb4d4dd2759",
-  "manifest.json": "8c8dabec9bf8976f",
+  "library.js": "caaa73141492bfe3",
+  "manifest.json": "13447e6315d9ed29",
   "media.js": "2104ae83a665e42a",
   "media/body-back.webp": "88219ca9945fddb3",
   "media/body-front.webp": "4938bf9ee86c1c47",
@@ -29,9 +30,19 @@ const FILES = {
   "media/hero-pull.webp": "34481f2c226e2745",
   "media/hero-push.webp": "2e89ef24bbb26ae3",
   "media/hero-shoulders.webp": "6b1547a850eeefe0",
+  "media/isaac-back.webp": "3ff4c9c570ab6b07",
+  "media/isaac-front.webp": "6f22117ad387d9b5",
   "media/manifest.json": "278357cfddbcf007",
+  "media/maskable.png": "29e5d3af6aa912bd",
+  "media/ranks-1.webp": "c048a4fd842be90b",
+  "media/ranks-2.webp": "9baaf83574acaf4b",
+  "media/ranks-3.webp": "551764ff6590f60d",
+  "media/ranks-4.webp": "ef4eb102889963c1",
+  "media/ranks-5.webp": "d40f3447bae764bd",
+  "media/ranks-6.webp": "1fb9a6332eaf2953",
   "media/seated-knee-extension-front.webp": "9f20febdcc4269f3",
   "media/seated-knee-extension-side.webp": "67f1dd076d204fae",
+  "media/touch.png": "a8f185ae8fb9a693",
   "onboarding.js": "b0b0a26e44e2d2a0",
   "plan.js": "5f196e4069da92b6",
   "store.js": "f1d26b586888c228"

@@ -1,3 +1,4 @@
+import { rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
 import { setupOnboarding } from './onboarding.js';
@@ -360,8 +361,6 @@ function tally(prs, from = '0', to = '9999') {
 // XP to reach level L = 350·(L−1)^1.6: 3 workouts a week + most water days earn ~40–47k XP a year ≈ Lv 20–22 after 1 year, ≈ Lv 45–52 after 4
 const need = L => Math.round(350 * (L - 1) ** 1.6);
 const levelOf = xp => { let L = Math.floor((xp / 350) ** (1 / 1.6)) + 1; while (need(L + 1) <= xp) L++; while (L > 1 && need(L) > xp) L--; return L; };
-const RANKS = [[100, 'Immortal'], [75, 'Ascendant'], [50, 'Legend'], [40, 'Titan'], [30, 'Elite'], [20, 'Warrior'], [10, 'Challenger'], [1, 'Rookie']];
-const rankOf = L => RANKS.find(([m]) => L >= m)[1];
 const RARITY = { Mythic: 'var(--mythic)', Legendary: 'var(--legend)', Epic: 'var(--epic)', Rare: 'var(--water-text)', Common: 'var(--common)' }; // rarest first, as text colours
 const RARITY_DARK = { Mythic: '#F87171', Legendary: '#E3BC4A', Epic: '#C084FC', Rare: '#60A5FA', Common: '#A1A1AA' }; // the share card is always dark
 const RARE = Object.keys(RARITY);
@@ -635,7 +634,7 @@ function artFor(L) {
   if (!sum) return '';
   const share = k => ART[k].reduce((a, m) => a + (n[m] ?? 0), 0) / sum, tight = ['shoulders', 'arms', 'core', 'posterior'].find(k => share(k) >= .8);
   const best = tight ?? ['push', 'pull', 'legs'].reduce((a, b) => share(b) > share(a) ? b : a), k = share(best) >= .6 ? best : 'full';
-  return HEROES.includes(k) ? `media/hero-${k}.webp` : '';
+  return HEROES.includes(k) ? k : "";
 }
 // one week in numbers, against the week before; only what was logged
 function weekReport(prs) {
@@ -700,6 +699,9 @@ function render() {
 
   const lv = levelOf(st.xp), lvFrom = need(lv), lvTo = need(lv + 1);
 
+  const mapDate = today();
+  const equipped = renderIsaac(lv, data.days, Array.from({length:7}, (_,i)=>addDays(mapDate,-i)), lib.entry);
+
   // this week: workouts against the goal, and four small numbers counted Monday to today
   const mon = monday(today()), wkDays = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)), sofar = wkDays.filter(d => d <= today());
   const wk = wkDays.map(workedOut), wc = wk.filter(Boolean).length, wg = weekGoalOf(mon), ws = weekStreak(st.weeks), wa = waterStreak();
@@ -728,7 +730,7 @@ function render() {
     heroEx = ex;
     const art = artFor(ex); // no picture rather than one of other muscles
     $('woArt').hidden = !art; $('woCard').classList.toggle('art', !!art);
-    if (art && !$('woArt').src.endsWith(art)) $('woArt').src = art;
+    $('woArt').innerHTML = art ? workoutArt(art, ex, lib.entry, equipped) : "";
   };
   wb.className = 'btn-block big'; heroDo = () => show('log');
   $('woBar').hidden = !cx;
@@ -2200,6 +2202,7 @@ const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logge
     }
     openEx = x; addOpen = false; exOpen = null; resetForm(); render(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
   } });
+const renderIsaac = setupIsaac({ $, show, render });
 const plan = setupPlan({ $, esc, icon, data, cap, plural, today, addDays, monday, CARDIO, shares, worked, save, render, openSheet, closeSheet, sheetHead, choice, toast, num, start: startTemplate,
   openDay: d => { calDay = d; calWeek = monday(d); show('history'); } });
 setupOnboarding({ $, esc, data, cap, plural, PROGRAMMES, progTemplates, progInfo, lengthOf, exTag, uid, plan: () => plan, day, today, pGoal, save, render, show });
