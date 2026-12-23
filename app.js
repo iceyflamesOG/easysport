@@ -695,6 +695,44 @@ let waterFrame;
 const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id+'Pct').style.setProperty('--arc', Math.min(1,Math.max(0,p))*360+'deg'); $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
 const tracksProt = () => data.prot !== 'off';
 let lastIllustration = null;
+// One top working set per date. Compare reps only at the same load.
+function performanceTrends(dates, only) {
+  const history = new Map(), td = today();
+  for (const d of dates) {
+    if (d > td) continue;
+    for (const e of data.days[d].ex) {
+      const k = e.name.toLowerCase();
+      if ((only && k !== only) || e.light || !lifted(e)) continue;
+      const days = history.get(k) ?? [];
+      if (days.length >= 6 && days.at(-1).d !== d) continue;
+      for (const q of setsOf(e)) {
+        if (!q.d || q.x || !q.r) continue;
+        const last = days.at(-1), point = { d, w: q.w || 0, r: q.r };
+        if (last?.d !== d) days.push(point);
+        else if (point.w > last.w || (point.w === last.w && point.r > last.r)) days[days.length - 1] = point;
+      }
+      if (days.length) history.set(k, days);
+    }
+  }
+  const trends = new Map();
+  for (const [k, days] of history) {
+    if (days.length < 2) continue;
+    const [now, prev] = days, timed = exTag(k).kind === 'time';
+    const flat = days.every(p => p.w === now.w && p.r === now.r);
+    const plateau = flat && days.length === 6;
+    const label = plateau ? 'Possible plateau' : now.w !== prev.w ? (now.w > prev.w ? 'Heavier set' : 'Lower load')
+      : now.r === prev.r ? 'Steady' : timed ? (now.r > prev.r ? 'Longer hold' : 'Shorter hold')
+      : now.r > prev.r ? 'More reps' : 'Fewer reps';
+    const value = p => (p.w ? p.w + ' kg × ' : '') + (timed ? p.r + ' s' : plural(p.r, 'rep'));
+    const summary = flat ? value(now) + ' · ' + days.length + ' sessions'
+      : value(prev) + ' → ' + value(now);
+    const detail = plateau ? 'Same top set for six sessions. If this is intentional, keep your plan. Otherwise review your targets.'
+      : 'Top working sets on ' + shortDate(prev.d) + ' and ' + shortDate(now.d) + '.';
+    trends.set(k, { label, summary, detail, plateau, date: now.d });
+  }
+  return trends;
+}
+
 let heroEx = [], heroDo = () => {}; // what the workout card shows and what its button does
 // minutes: about 40 s a set (timed sets their own length), the rest you set, and a minute to change over; to the nearest five
 const lengthOf = L => Math.max(5, Math.round(L.reduce((a, x) => a + x.sets * ((exTag(x.name.toLowerCase()).kind === 'time' ? x.reps : 40) + restLen(x)) + 60, 0) / 300) * 5);
@@ -1029,6 +1067,16 @@ function render() {
   const idx = new Map(exKeys.map((x, i) => [x.k, i]));
   const link = e => `<button type="button" class="link" data-ex="${idx.get(e.name.toLowerCase())}">${esc(e.name)}</button>`;
 
+  const trends = inProgress || exOpen ? performanceTrends(dates, inProgress ? null : exOpen) : null;
+  if (inProgress) {
+    const rows = [...trends].sort((a,b) => Number(b[1].plateau) - Number(a[1].plateau));
+    const count = rows.filter(([,t]) => t.plateau).length;
+    $('trendCount').textContent = count ? plural(count, 'possible plateau') : plural(rows.length, 'exercise');
+    $('trendRows').innerHTML = rows.map(([k,t]) => `<li><button type="button" class="link trendRow" data-ex="${idx.get(k)}">
+      <b>${esc(seen.get(k).name)}</b><span>${t.label}</span><small class="sub">${esc(t.summary)} · ${shortDate(t.date)}</small>
+    </button></li>`).join('') || '<li class="sub">Log the same exercise on two different days to compare sets.</li>';
+  }
+
   // records card: the newest record that beat an earlier result (dates newest first, later entries in a day first)
   let rec = null;
   for (const d of dates) { const e = data.days[d].ex.findLast(e => prs.has(e) && !prs.firsts.has(e)); if (e) { rec = { d, e }; break; } }
@@ -1084,12 +1132,9 @@ function render() {
     $('exSetup').hidden = !prog(exOpen).note; $('exSetup').textContent = `Setup: ${prog(exOpen).note ?? ''}`;
     $('exSeg').hidden = !byKg;
     for (const b of $('exSeg').children) b.setAttribute('aria-pressed', b.dataset.m === exMode);
-    // stall: 5+ sessions (days) since the last record, firsts included; weighted ones get a lighter week at 90%, down to 2.5
-    // only for exercises that have improved before: a plank logged as 1 rep forever isn't "stalled"
-    const stall = est ? 0 : pts.length - 1 - pts.findLastIndex(p => p.pr);
-    $('exStall').hidden = stall < 5 || pts.filter(p => p.pr).length < 2;
-    $('exStall').textContent = `No new best in ${stall} sessions.` +
-      (byKg ? ` A lighter week at ${Math.floor(pts.at(-1).v * 0.9 / 2.5) * 2.5} kg could help.` : '');
+    const trend = trends.get(exOpen);
+    $('exStall').hidden = !trend || est;
+    $('exStall').textContent = trend ? `${trend.label} · ${trend.summary}. ${trend.detail}` : '';
     const top1 = Math.max(0, ...mine.map(({ e }) => orm(e)));
     $('exStats').innerHTML = !best ? '' : [[est ? 'Best est.' : byKg ? 'Best' : unit === 's' ? 'Longest' : 'Best reps', byKg ? `${best.v} kg` : best.v, shortDate(best.d)],
       byKg && top1 && !est && ['Est. 1RM', `${Math.round(top1)} kg`, 'Epley'], ['Sessions', new Set(mine.map(m => m.d)).size, 'logged']]
