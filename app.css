@@ -564,3 +564,24 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 #rankChip {display:grid;place-items:center;margin-left:auto;padding:0;width:44px;height:44px;border-radius:50%;background:transparent}
 #rankChip svg {width:32px;height:32px;overflow:hidden;border-radius:50%}
 #rankChip[aria-current] svg {outline:2px solid var(--accent);outline-offset:2px}
+
+/* Training and progression */
+.templateTitle {display:flex;align-items:center;gap:8px;letter-spacing:-.03em}
+.templateTitle svg,#tplNew svg {color:var(--accent-text)}
+#tplNew {border:1px solid var(--line);font-weight:700}
+#tplList li {padding-block:14px}
+#tplList b {letter-spacing:-.015em}
+#tplStatus {margin:8px 0;text-align:center}
+.tabs [aria-current] {position:relative}
+.tabs [aria-current]::before {content:"";position:absolute;top:0;width:28px;height:3px;border-radius:4px;background:var(--fill)}
+.toast.levelReward:not(:empty) {display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;letter-spacing:-.02em}
+.levelReward .isaacPortrait {width:44px;height:44px;border-radius:50%;background:#15181d}
+@media (prefers-reduced-motion:no-preference) {
+  button {transition:transform .14s ease,background-color .16s ease,color .16s ease}
+  dialog[open] {animation:sheetEnter .2s ease-out}
+  .tabs [aria-current]::before {animation:tabEnter .2s ease-out}
+  .levelReward .isaacPortrait {animation:helmetEnter .45s ease-out}
+}
+@keyframes sheetEnter {from {opacity:0;transform:translateY(16px)}}
+@keyframes tabEnter {from {transform:scaleX(.25)}}
+@keyframes helmetEnter {from {opacity:0;transform:scale(.6) rotate(-12deg)} 65% {transform:scale(1.12)}}

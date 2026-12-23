@@ -1,5 +1,5 @@
 import { setupHabits, validHabits, habitProgress, habitPoints } from "./habits.js";
-import { rankOf, setupIsaac, workoutArt } from './isaac.js';
+import { rankHelmet, rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
 import { setupOnboarding } from './onboarding.js';
@@ -406,7 +406,7 @@ function rewards(text) {
   const mile = milestones();
   const msg = (L > was && (rankOf(L) !== rankOf(was) ? `New rank: ${rankOf(L)}!` : `Level ${L}!`)) ||
     (got[0] && `Badge unlocked: ${got[0].name}`) || text || mile;
-  if (msg) celebrate(msg);
+  if (msg) celebrate(msg, L > was ? L : 0);
 }
 // the record toast for an entry of the logged day, or ''. Shown ones are remembered in a UI key, so a retick stays quiet.
 function newRecord(x) {
@@ -553,19 +553,21 @@ function chart(name, pts, unit, title = `${name} ${unit === 'kg' ? 'best weight'
 
 // Waits for a save that is under way, so "saved" and "added" never appear for something that isn't stored; a failed save has its own bar
 let said = '';
-function toast(text) {
+function toast(text, level = 0) {
   said = text;
   const show = ok => {
     if (!ok || said !== text) return;
     $('toast').textContent = text;
+    $('toast').classList.toggle('levelReward', !!level);
+    if (level) $('toast').insertAdjacentHTML('afterbegin', rankHelmet(level));
     clearTimeout(toast.t);
     toast.t = setTimeout(() => { $('toast').textContent = said = ''; }, 2500);
   };
   if (store.busy) store.busy.then(show); else show(true);
 }
 const CONFETTI = ['--accent', '--accent-text', '--primary', '--text']; // the palette, not a rainbow
-function celebrate(text) {
-  toast(text);
+function celebrate(text, level) {
+  toast(text, level);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < 30; i++) {
     const c = document.createElement('div');
@@ -1724,7 +1726,7 @@ function pickExercise(title, pick, back) {
   openSheet(`${sheetHead(title)}<input id="libQ" type="search" placeholder="Search" aria-label="Search exercises"><button type="button" class="ghost btn-block" data-s="lib" style="margin-top:8px">${icon('search')}Open the library with the muscle map</button><div id="libM" class="chips scroll">${chips()}</div><ul id="libL">${list()}</ul>`, {
     mus: b => { m = b.dataset.v; const x = $('libM').scrollLeft; $('libM').innerHTML = chips(); $('libM').scrollLeft = x; $('libL').innerHTML = list(); },
     pick: b => pick(all[b.dataset.v].name),
-    lib: () => { closeSheet(); const from = document.body.dataset.page, home = () => { exOpen = null; show(from); }; lib.open({ label: `${title}: open one, then tap Use`, short: 'this', back: home, fn: n => { home(); pick(n); } }); },
+    lib: () => { closeSheet(); const from = document.body.dataset.page, home = () => { exOpen = null; show(from); }; lib.open({ label: `${title}: open one, then tap Use`, short: 'this', back: () => { home(); back?.(); }, fn: n => { home(); pick(n); } }); },
   });
   $('libQ').oninput = e => { q = e.target.value; $('libL').innerHTML = list(); };
 }
@@ -2167,18 +2169,40 @@ $('calcBtn').onclick = () => {
 
 // ---------- template editor
 function tplSheet(p) {
-  const draw = () => openSheet(`${sheetHead('Template')}<label>Name<input id="tN" maxlength="60" value="${esc(p.name)}"></label>
+  // Give drafts their permanent ID before storage reconciles the live list by ID.
+  let draft = !p;
+  p ??= { id: uid(), name: '', ex: [] };
+  const draw = () => {
+    openSheet(`${sheetHead(draft ? 'Build a template' : 'Edit template')}<label>Name<input id="tN" placeholder="e.g. Back + Biceps"  maxlength="60" value="${esc(p.name)}"></label>
     <ul style="margin-top:12px">${p.ex.map((x, i) => `<li><button type="button" class="link" data-s="item" data-v="${i}" style="flex:1"><b>${esc(x.name)}</b><br><span class="sub">${x.sets}×${x.reps}${x.hi > x.reps ? `–${x.hi}` : ''}${x.ss && p.ex[i + 1] ? ' · superset with next' : ''}</span></button>
       ${i ? `<button type="button" data-s="up" data-v="${i}" aria-label="Move ${esc(x.name)} up" style="min-width:44px;font-size:18px">↑</button>` : ''}</li>`).join('') || '<li class="sub">No exercises yet.</li>'}</ul>
     <button type="button" class="ghost btn-block" data-s="add" style="margin-top:12px">Add exercise</button>
-    <div class="row" style="margin-top:8px"><button type="button" class="ghost btn-block" data-s="dup">Duplicate</button><button type="button" class="ghost btn-block" data-s="top">Move to top</button></div>`, acts);
-  const keep = () => { save(); render(); };
+    <button type="button" class="btn-block" data-s="finish" style="margin-top:12px">Save template</button>
+    <p class="sub" id="tplStatus" role="status">${draft ? 'Add an exercise to start saving automatically.' : 'Changes save automatically.'}</p>
+    <div ${draft ? 'hidden' : ''}><div class="row" style="margin-top:8px"><button type="button" class="ghost btn-block" data-s="dup">Duplicate</button><button type="button" class="ghost btn-block" data-s="top">Move to top</button></div></div>`, acts);
+    $('tN').oninput = e => { if (e.target.value.trim()) p.name = e.target.value.trim(); };
+    $('tN').onchange = () => { if (!draft) keep(); };
+  };
+  const keep = () => {
+    if (draft) {
+      if (!p.ex.length) return;
+      p.name ||= 'New template';
+      data.templates.push(p);
+      draft = false;
+    }
+    save(); render();
+  };
   const acts = {
+    finish: () => {
+      if (!p.ex.length) { $('tplStatus').textContent = 'Add at least one exercise to save.'; return; }
+      p.name = $('tN').value.trim() || p.name || 'New template';
+      keep(); closeSheet(); toast('Template saved');
+    },
     item: b => itemSheet(+b.dataset.v),
     up: b => { const i = +b.dataset.v; p.ex.splice(i - 1, 0, ...p.ex.splice(i, 1)); keep(); draw(); },
-    add: () => pickExercise('Add exercise', n => { p.ex.push({ name: n, sets: 3, reps: 8, hi: 12, kg: 0 }); keep(); itemSheet(p.ex.length - 1); }),
+    add: () => pickExercise('Add exercise', n => { p.ex.push({ name: n, sets: 3, reps: 8, hi: 12, kg: 0 }); keep(); itemSheet(p.ex.length - 1); }, draw),
     dup: () => { data.templates.push({ name: `${p.name} 2`.slice(0, 60), ex: structuredClone(p.ex) }); keep(); closeSheet(); toast('Template duplicated'); },
-    top: () => { data.templates.splice(data.templates.indexOf(p), 1); data.templates.unshift(p); keep(); closeSheet(); toast('Moved to top'); },
+    top: () => { const i = data.templates.findIndex(t => t.id === p.id); if (i < 0) return; data.templates.splice(i, 1); data.templates.unshift(p); keep(); closeSheet(); toast('Moved to top'); },
   };
   const itemSheet = i => {
     const x = p.ex[i], next = p.ex[i + 1];
@@ -2196,13 +2220,8 @@ function tplSheet(p) {
     });
   };
   draw();
-  $('sheetBody').onchange = e => { if (e.target.id === 'tN' && e.target.value.trim()) { p.name = e.target.value.trim(); keep(); } };
 }
-$('sheet').onclose = () => { // an untouched new template isn't kept
-  const n = data.templates.length; data.templates = data.templates.filter(p => p.ex.length || p.name !== 'New template');
-  if (data.templates.length !== n) { save(); render(); }
-};
-$('tplNew').onclick = () => { const p = { name: 'New template', ex: [] }; data.templates.push(p); save(); render(); tplSheet(p); };
+$('tplNew').onclick = () => tplSheet();
 
 const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logged, toast, save, render, show, openSheet, closeSheet, sheetHead,
   ownList: () => exKeys.filter(x => !catOf(x.k)), go: openExercise, inToday: k => !!data.days[cur()]?.ex.some(e => e.name.toLowerCase() === k),
