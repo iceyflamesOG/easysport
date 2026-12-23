@@ -1454,14 +1454,19 @@ const effort = (S, i, name) => {
   const j = S.findLastIndex(q => q.d);
   return !data.effort || j < 0 ? '' : `<p class="sub" style="margin-top:12px">Set ${j + 1}: ${data.effort === 'rpe' ? 'how hard, RPE?' : 'how many reps were left?'}</p><div class="chips effort">${[4, 3, 2, 1, 0].map(v => `<button type="button" class="chip" data-i="${i}" data-e="${j}-${v}" aria-pressed="${S[j].e === v}" aria-label="${effText(v)}, set ${j + 1}, ${esc(name)}">${data.effort === 'rpe' ? 10 - v : v === 4 ? '4+' : v}</button>`).join('')}</div>`;
 };
+// Keep the preview and the actual starting targets in sync.
+function templateTarget(x) {
+  const want = x.hi || x.fix ? { sets: x.sets, lo: x.reps, hi: x.hi } : null;
+  return suggest(x.name, want) ?? { ...x, lo: x.reps, why: 'Template target · no previous log' };
+}
+
 // adds the template's exercises that aren't in today's list yet, filled from last time; the template itself is unchanged
 function startTemplate(p) {
   const t = day(cur()), have = new Set(t.ex.map(e => e.name.toLowerCase()));
   let added = 0, up = 0;
   for (const x of p.ex) {
     if (have.has(x.name.toLowerCase())) continue;
-    // a range, or numbers set in the template editor, win over last time's
-    const want = x.hi || x.fix ? { sets: x.sets, lo: x.reps, hi: x.hi } : null, s = suggest(x.name, want) ?? { ...x, lo: x.reps };
+    const s = templateTarget(x);
     t.ex.push(newEntry(x.name, { ...s, ss: x.ss }));
     have.add(x.name.toLowerCase()); added++; if (s.up) up++;
   }
@@ -1836,8 +1841,32 @@ $('tilePlus').onclick = () => {
 $('tileP20').onclick = () => quickAdd('protein', 20);
 let going = false; // one start per tap, also when tapped twice
 $('woBtn').onclick = () => { if (going) return; going = true; setTimeout(() => { going = false; }, 600); heroDo(); };
-const pickWorkout = () => openSheet(`${sheetHead('Choose a workout')}<ul>${data.templates.map((p, i) => choice('go', `<b>${esc(p.name)}</b><br><span class="sub">${plural(p.ex.length, 'exercise')} · ${ago(p.lastUsed)}</span>`, i)).join('')}</ul><button type="button" class="ghost btn-block" data-s="log" style="margin-top:8px">Quick log</button>`, {
+// Compare primary muscle groups only. Unknown exercises cannot earn a recommendation.
+function muscleSets(list, logged = false) {
+  const counts = new Map();
+  for (const e of list) {
+    const m = exTag(e.name.toLowerCase()).m;
+    const n = logged ? setsOf(e).filter(q => q.d && !q.x).length : e.sets;
+    if (m && n) counts.set(m, (counts.get(m) || 0) + n);
+  }
+  return counts;
+}
+function pickWorkout() {
+  const yesterday = muscleSets(data.days[addDays(cur(), -1)]?.ex ?? [], true);
+  const choices = data.templates.map((p, i) => {
+    const groups = muscleSets(p.ex);
+    const overlap = [...groups.keys()].filter(m => yesterday.has(m));
+    const known = groups.size && p.ex.every(x => exTag(x.name.toLowerCase()).m);
+    return { p, i, overlap, known };
+  });
+  const current = choices.find(x => x.p.ex === heroEx);
+  const best = current?.overlap.length && choices.filter(x => x.known && !x.overlap.length)
+    .sort((a,b) => (a.p.lastUsed || '').localeCompare(b.p.lastUsed || ''))[0];
+  const rows = choices.map(({p,i,overlap}) => choice('go', `<b>${esc(p.name)}</b>${best?.i === i ? '<br><strong class="coachPick">Suggested · no primary muscle overlap</strong>' : ''}
+    <br><span class="sub">${plural(p.ex.length, 'exercise')} · ${ago(p.lastUsed)}${overlap.length ? '<br>Also trained yesterday · ' + esc(overlap.join(', ')) : ''}</span>`, i));
+  openSheet(`${sheetHead('Choose a workout')}<ul>${rows.join('')}</ul><button type="button" class="ghost btn-block" data-s="log" style="margin-top:8px">Quick log</button>`, {
     go: b => { closeSheet(); startTemplate(data.templates[b.dataset.v]); }, log: () => { closeSheet(); show('log'); } });
+}
 $('woCard').addEventListener('click', e => {
   const k = e.target.closest('[data-hero]')?.dataset.hero;
   if (k === 'see') heroSheet();
@@ -1846,8 +1875,20 @@ $('woCard').addEventListener('click', e => {
   if (k === 'other') pickWorkout();
 });
 const toWeek = () => { show('workout'); $('planCard').scrollIntoView({ block: 'start' }); };
-const heroSheet = () => openSheet(`${sheetHead(esc($('woTitle').textContent))}<ul>${heroEx.map((e, i) => `<li style="padding:4px 0"><button type="button" class="link row" data-s="ex" data-v="${i}" style="gap:12px">${lib.thumb(lib.entry(e.name.toLowerCase()))}<span style="min-width:0"><b>${esc(e.name)}</b><br><span class="sub">${e.sets} × ${e.lo ?? e.reps}${e.hi > (e.lo ?? e.reps) ? `–${e.hi}` : ''}</span></span></button></li>`).join('')}</ul>`, {
-  ex: b => { closeSheet(); openExercise(heroEx[b.dataset.v].name.toLowerCase()); } });
+function heroSheet() {
+  const template = data.templates.find(p => p.ex === heroEx);
+  const rows = heroEx.map((e, i) => {
+    const k = e.name.toLowerCase(), target = template && templateTarget(e);
+    const value = target ? `${target.sets} × ${target.reps}${exTag(k).kind === 'time' ? ' s' : ''}${target.kg ? ' @ ' + target.kg + ' kg' : ''}`
+      : `${e.sets} × ${e.lo ?? e.reps}${e.hi > (e.lo ?? e.reps) ? '–' + e.hi : ''}`;
+    const reason = target && (target.why || (target.up ? target.up + ' · previous target met' : 'Build on your last session'));
+    return `<li style="padding:4px 0"><button type="button" class="link row" data-s="ex" data-v="${i}" style="gap:12px">${lib.thumb(lib.entry(k))}<span style="min-width:0"><b>${esc(e.name)}</b><br><span class="sub">${value}</span>${reason ? '<br><span class="' + (target.up ? 'coachPick' : 'sub') + '">' + esc(reason) + '</span>' : ''}</span></button></li>`;
+  });
+  openSheet(`${sheetHead(esc($('woTitle').textContent))}${template ? '<p class="label">Suggested starting targets</p>' : ''}<ul>${rows.join('')}</ul>
+    ${template ? '<button type="button" class="btn-block" data-s="begin">Start workout</button>' : ''}`, {
+    begin: () => { closeSheet(); startTemplate(template); },
+    ex: b => { closeSheet(); openExercise(heroEx[b.dataset.v].name.toLowerCase()); } });
+}
 $('trLog').onclick = () => show('log');
 $('weekCard').onclick = () => { calWeek = monday(today()); show('history'); };
 $('tileStreak').onclick = () => show('history');
@@ -2063,10 +2104,10 @@ function coachTip(t, next, resting) {
   if (resting) return; // a planned rest day needs no lighter session
   if (low.length && !fine) return say(`${cap(low.join(' and '))}. A session about 10% lighter still counts.`, ['light', 'Go lighter'], ['fine', 'I feel fine']);
   // the same muscles with six or more sets yesterday: say so, and leave the choice
-  const sets = L => { const n = {}; for (const e of L) { const m = exTag(e.name.toLowerCase()).m; if (m) n[m] = (n[m] ?? 0) + (e.done ?? e.sets); } return n; };
   if (next && !fine) {
-    const was = sets(data.days[addDays(td, -1)]?.ex ?? []), now = sets(next.ex), tired = Object.keys(now).filter(m => now[m] >= 3 && was[m] >= 6);
-    if (tired.length) return say(`You did ${tired.map(m => `${was[m]} sets for ${m}`).join(' and ')} yesterday, and this workout trains ${tired.length > 1 ? 'them' : 'it'} again. Another day or workout gives more rest.`, ['fine', 'Keep it'], ...(data.templates.length > 1 ? [['other', 'Another workout']] : []));
+    const was = muscleSets(data.days[addDays(td, -1)]?.ex ?? [], true), now = muscleSets(next.ex);
+    const tired = [...now.keys()].filter(m => now.get(m) >= 3 && was.get(m) >= 6);
+    if (tired.length) return say(`You did ${tired.map(m => `${was.get(m)} sets for ${esc(m)}`).join(' and ')} yesterday, and this workout trains ${tired.length > 1 ? 'them' : 'it'} again. Another day or workout gives more rest.`, ['fine', 'Keep it'], ...(data.templates.length > 1 ? [['other', 'Another workout']] : []));
   }
   if (!E.every || E.snooze > td) return;
   const lifts = Object.keys(data.days).filter(d => data.days[d].ex.some(lifted)).sort(), from = E.at ? addDays(E.at, 7) : lifts[0];
