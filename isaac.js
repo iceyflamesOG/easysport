@@ -114,13 +114,16 @@ export function setupIsaac({$,show,render}) {
       $('rankChip').setAttribute('aria-label','Profile · Isaac wears '+rank);
     }
     if (!$('athlete').hidden){
-      $('isaacFigure').innerHTML=portrait(equipped,rear);
+      const figure=$('isaacFigure');
+      if (figure.dataset.rank!==String(equipped) || figure.classList.contains('rear')!==rear)
+        figure.innerHTML=portrait(equipped,rear);
       $('isaacFigure').setAttribute('aria-label',`Isaac · ${rank} · ${rear?'rear':'front'}`);
       $('isaacSide').setAttribute('aria-label',rear?'Show front':'Show back');
       const picked=choice===String(equipped)?choice:'auto';
       $('isaacFigure').dataset.rank=equipped;
       $('isaacFigure').classList.toggle('rear',rear);
       $('suitLabel').textContent=(picked==='auto'?'Auto · ':'')+rank;
+      $('armorCount').textContent = (peak+1)+' of '+ranks.length+' unlocked'+(peak+1<ranks.length ? ' · Next armor at level '+ranks[peak+1][0] : ' · Collection complete');
       const picker=$('suitChoices');
       const key=peak+'/'+picked;
       if(picker.dataset.key!==key){

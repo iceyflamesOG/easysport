@@ -185,6 +185,7 @@
     <div class="suitStage"><div id="isaacFigure" role="img"></div>
       <button id="isaacSide" type="button" aria-label="Show back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7C-2 9 0 18 13 17M16 7C25 9 24 15 18 16M10 14l3 3-3 3M5 5l3 2-2 3"/></svg></button></div>
   </div>
+  <div id="rankPath"></div>
   <button type="button" id="isaacStyle" aria-haspopup="dialog"><span>Isaac armor</span><strong id="suitLabel"></strong><span aria-hidden="true">›</span></button>
 
   <div class="row" style="margin-top:16px">
@@ -193,18 +194,24 @@
   </div>
   <button id="athShare" type="button" class="ghost btn-block" style="margin-top:8px"><i data-icon="share"></i>Share card</button>
 </section>
+<section class="fold" data-tab="athlete"><details>
+  <summary><span class="label"><i data-icon="award"></i>Achievements</span><b id="badgeCount"></b><i data-icon="chevR" class="chev"></i></summary>
+  <div class="seg" id="badgeFilters" role="group" aria-label="Filter achievements">
+    <button type="button" data-filter="all">All</button>
+    <button type="button" data-filter="open">Unlocked</button>
+    <button type="button" data-filter="locked">Locked</button>
+  </div>
+  <div id="badgeWall" class="badges" style="margin-top:12px"></div>
+</details></section>
 <section id="attrCard" data-tab="athlete">
   <p class="label"><i data-icon="chart"></i>Attributes</p>
   <div id="attrList"></div>
 </section>
 <section class="fold c2" data-tab="athlete"><details>
-  <summary><span class="label">XP breakdown</span><i data-icon="chevR" class="chev"></i></summary>
+  <summary><span class="label">XP breakdown</span><b id="xpTotal"></b><i data-icon="chevR" class="chev"></i></summary>
   <ul id="xpList" style="margin-top:12px"></ul>
 </details></section>
-<section class="fold" data-tab="athlete"><details>
-  <summary><span class="label"><i data-icon="award"></i>Achievements</span><i data-icon="chevR" class="chev"></i></summary>
-  <div id="badgeWall" class="badges" style="margin-top:12px"></div>
-</details></section>
+
 
 <section id="year" data-tab="year">
   <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
@@ -545,7 +552,7 @@
   <div id="undo" class="undo" role="status"></div>
   <div id="rest" role="timer" aria-live="off" hidden><span id="restText"></span><span><button type="button" data-r="30">+30 s</button><button type="button" data-r="0">Skip</button></span></div>
 </div>
-<dialog id="suitPicker" aria-labelledby="suitHeading"><div class="row spread"><h2 id="suitHeading">Isaac armor</h2><button class="ghost" id="suitClose" aria-label="Close">✕</button></div><div id="suitChoices"></div></dialog>
+<dialog id="suitPicker" aria-labelledby="suitHeading"><div class="row spread"><h2 id="suitHeading">Isaac armor</h2><button class="ghost" id="suitClose" aria-label="Close">✕</button></div><p class="sub" id="armorCount"></p><div id="suitChoices"></div></dialog>
 <dialog id="habitDialog" aria-labelledby="habitTitle"></dialog>
 <dialog id="sheet"><div id="sheetBody"></div></dialog>
 

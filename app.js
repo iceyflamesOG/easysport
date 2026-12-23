@@ -1,10 +1,11 @@
 import { setupHabits, validHabits, habitProgress, habitPoints } from "./habits.js";
-import { rankHelmet, rankOf, setupIsaac, workoutArt } from './isaac.js';
+import { tier, ranks, rankHelmet, rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
 import { setupOnboarding } from './onboarding.js';
 // inline icons, Lucide-style strokes drawn here: 24 viewBox, 2 px round strokes, currentColor, no fill
 const ICONS = {
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-4-7-13-7-13S5 11 5 15a7 7 0 0 0 7 7z"/>',
   utensils: '<path d="M7 2v20M4 2v6a3 3 0 0 0 6 0V2M17 22V2c-2.5 1-4 3.5-4 7v4h4"/>',
   dumbbell: '<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
@@ -374,6 +375,9 @@ const badges = n => {
   const back = wd.some((v, i) => i && v - wd[i - 1] > 21 && wd[i + 3] - v < 28);
   return [
     ['first', 'First Workout', '🏋', 'Common', '1 workout', n.w, 1],
+    ['routine', 'Daily Ritual', '✓', 'Common', 'Log a habit on 5 different days', n.habits.count, 5],
+    ['distance', 'Going Places', '🏃', 'Rare', 'Log 50 km of cardio', n.ckm, 50],
+    ['rhythm', 'In Rhythm', '📆', 'Epic', 'Log a habit on 30 different days', n.habits.count, 30],
     ['early', 'Early Bird', '🌅', 'Rare', '5 workouts started before 07:00', n.early, 5],
     ['club', '100 kg Club', '💪', 'Rare', 'Lift 100 kg', n.heavy, 100],
     ['hydra', 'Hydrated', '💧', 'Rare', '100 water-goal days', n.g, 100],
@@ -389,6 +393,52 @@ const badges = n => {
     ['mil', 'Iron Million', '⚙️', 'Mythic', '1,000,000 kg moved', n.kg, 1e6],
   ].map(([id, name, emoji, rarity, req, have, goal, ok = have >= goal]) => ({ id, name, emoji, rarity, req, have, goal, ok }));
 };
+const medalIcons = {
+  first:'dumbbell', routine:'check', distance:'timer', rhythm:'calendar', early:'watch',
+  club:'barbell', hydra:'droplet', pro:'utensils', fire:'flame', will:'award', rec:'trophy',
+  cent:'bars', back:'replay', year:'calendar', king:'trophy', mil:'scale'
+};
+function renderRanks(lv,xp) {
+  const i = tier(lv), next = ranks[i+1];
+  $('xpTotal').textContent = int(xp)+' XP';
+  $('rankChip').style.setProperty('--earned', ((xp-need(lv))/(need(lv+1)-need(lv))*360)+'deg');
+  $('rankChip').setAttribute('aria-description', 'Level '+lv+' · '+int(xp)+' XP');
+  if ($('athlete').hidden) return;
+  const title = next ? 'Next rank · '+next[1] : 'Legend · Highest rank';
+  const subtitle = next ? int(need(next[0])-xp)+' XP to level '+next[0] : 'All nine armor tiers unlocked';
+  const fraction = next ? (xp-need(ranks[i][0]))/(need(next[0])-need(ranks[i][0])) : 1;
+  $('rankPath').innerHTML = `<div class="row spread"><b>${title}</b><span>${i+1} / ${ranks.length}</span></div>
+    <div class="rankSteps" aria-hidden="true">${ranks.map(([,name],j)=>`<i class="${j<=i?'earned':''}" title="${name}"></i>`).join('')}</div>
+    <div class="sub">${subtitle}</div>`;
+  $('rankPath').style.setProperty('--toward',fraction*100+'%');
+}
+let badgeFilter='all';
+function renderBadges(bs) {
+  const unlocked = bs.filter(b=>b.ok).length;
+  $('badgeCount').textContent = unlocked+' / '+bs.length;
+  for (const button of $('badgeFilters').children) button.setAttribute('aria-pressed',button.dataset.filter===badgeFilter);
+  const ratio = b => Math.min(1,b.have/b.goal);
+  const list = bs.filter(b=>badgeFilter==='all'||b.ok===(badgeFilter==='open'))
+    .sort((a,b)=>Number(b.ok)-Number(a.ok)||(a.ok ? RARE.indexOf(a.rarity)-RARE.indexOf(b.rarity) : ratio(b)-ratio(a)));
+  $('badgeWall').innerHTML = list.map(b=>{
+    const unit = b.id==='distance' ? ' km' : b.id==='club'||b.id==='mil' ? ' kg' : b.id==='year' ? ' months' : '';
+    const count = v => v.toLocaleString('en-US',{maximumFractionDigits:1});
+    const progress = b.id==='year' && !b.ok && b.have>=12 ? '12 months logged · One year required' :
+      count(Math.min(b.have,b.goal))+' / '+count(b.goal)+unit;
+    return `<article class="badge${b.ok?'':' locked'}" style="--metal:${RARITY[b.rarity]}">
+      <div class="medal" aria-hidden="true">${icon(medalIcons[b.id],25)}</div>
+      <span class="rar">${b.rarity}</span><b>${b.name}</b>
+      <p class="sub">${b.req}</p>
+      <div class="badgeProgress">${b.ok ? icon('check',16)+' Unlocked' : icon('lock',14)+' <span class="sr">Locked </span>'+progress}</div>
+      <div class="bar" aria-hidden="true"><i style="width:${100*ratio(b)}%"></i></div></article>`;
+  }).join('') || `<p class="sub" style="grid-column:1/-1">${unlocked?'All achievements unlocked.':'Complete your first workout to earn a medal.'}</p>`;
+}
+$('badgeFilters').onclick = e => {
+  const b=e.target.closest('[data-filter]');
+  if (!b) return;
+  badgeFilter=b.dataset.filter;
+  renderBadges(badges(tally(records())));
+};
 // UI keys outside data and backups, like the milestones: seeded silently so loading or importing never toasts
 const seedRewards = () => {
   const n = tally(records());
@@ -396,6 +446,13 @@ const seedRewards = () => {
   localStorage.setItem('easysport-badges', JSON.stringify(badges(n).filter(b => b.ok).map(b => b.id)));
 };
 if (!localStorage.getItem('easysport-level') || !localStorage.getItem('easysport-badges')) seedRewards();
+else {
+  // Credit existing logs without celebrating past milestones on the next unrelated tap.
+  const seen = new Set(JSON.parse(localStorage.getItem('easysport-badges')));
+  const before = seen.size;
+  for (const b of badges(tally(records()))) if (b.ok && ['routine','rhythm','distance'].includes(b.id)) seen.add(b.id);
+  if (seen.size !== before) localStorage.setItem('easysport-badges',JSON.stringify([...seen]));
+}
 // after a user action: at most one toast, level/rank > badge > record (text) > milestone; every key moves on, so none repeats
 function rewards(text) {
   const n = tally(records()), L = levelOf(n.xp), was = +localStorage.getItem('easysport-level') || L;
@@ -744,6 +801,7 @@ function render() {
   const lv = levelOf(st.xp), lvFrom = need(lv), lvTo = need(lv + 1);
 
   const mapDate = today();
+  renderRanks(lv,st.xp);
   const equipped = renderIsaac(lv, data.days, Array.from({length:7}, (_,i)=>addDays(mapDate,-i)), lib.entry);
 
   // this week: workouts against the goal, and four small numbers counted Monday to today
@@ -875,11 +933,8 @@ function render() {
       : `<b class="tn">${a.v}</b>`}</div>${a.trend ? '' : `<div class="bar" aria-hidden="true"><i style="width:${a.v}%"></i></div>`}<p class="sub">${a.how}</p></div>`).join('');
     const top = {};
     for (const x of Object.values(data.days)) for (const e of x.ex) if (lifted(e) && e.kg > (top[e.name.toLowerCase()]?.kg ?? 0)) top[e.name.toLowerCase()] = { name: e.name, kg: e.kg };
-    const bs = badges(st), order = b => (b.ok ? 0 : 10) + (b.ok ? RARE.indexOf(b.rarity) : 0); // unlocked rarest first, then locked in list order
-    $('badgeWall').innerHTML = bs.map((b, i) => [b, i]).sort(([a, i], [b, j]) => order(a) - order(b) || i - j).map(([b]) =>
-      `<div class="badge${b.ok ? '' : ' locked'}"><span class="em" aria-hidden="true">${b.emoji}</span>
-        <b style="display:block">${b.name}</b><span class="rar" style="color:${RARITY[b.rarity]}">${b.rarity}</span>
-        <p class="sub">${b.ok ? 'Unlocked' : b.req}${!b.ok && b.goal > 1 ? ` · ${Math.min(b.have, b.goal).toLocaleString('en-US')}/${b.goal.toLocaleString('en-US')}` : ''}</p></div>`).join('');
+    const bs = badges(st);
+    renderBadges(bs);
     shareAth = { rank: rankOf(lv), lv, xp: st.xp, pct: (st.xp - lvFrom) / (lvTo - lvFrom), streak: ws, workouts: st.w,
       lifts: Object.values(top).sort((a, b) => b.kg - a.kg).slice(0, 3), badges: bs.filter(b => b.ok) };
   }
