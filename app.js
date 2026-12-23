@@ -252,10 +252,10 @@ function show(tab) {
 }
 
 // Rest clock: counts down to a stored end time, so it stays right after the phone sleeps or the app reloads.
-const REST = 'easysport-rest'; // UI state: {end}
+const REST = 'easysport-rest'; // UI state: {end, start}
 const restLen = e => data.prog?.[e.name.toLowerCase()]?.rest ?? data.rest ?? 120;
 let restState = JSON.parse(localStorage.getItem(REST) || 'null');
-const setRest = end => { restState = end ? { end } : null; if (end) localStorage.setItem(REST, JSON.stringify(restState)); else localStorage.removeItem(REST); };
+const setRest = end => { restState = end ? { end, start: Date.now() } : null; if (end) localStorage.setItem(REST, JSON.stringify(restState)); else localStorage.removeItem(REST); };
 function tickRest() {
   const t = data.days[today()], left = restState ? Math.ceil((restState.end - Date.now()) / 1000) : 0;
   // gone 10 minutes after the rest ended, or once nothing is left to do
@@ -266,6 +266,9 @@ function tickRest() {
   const a = Math.abs(left), clock = `${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`, line = left > 0 ? `Rest ${clock}` : `Rest over · ${clock} ago`;
   $('woRest').hidden = !running; $('woRest').textContent = running ? line : '';
   if (!running) return;
+  const duration = restState.end - restState.start;
+  const remaining = duration > 0 ? Math.max(0, Math.min(1, (restState.end-Date.now())/duration)) : 0;
+  $('rest').style.setProperty('--remaining', remaining*100+'%');
   $('restText').textContent = line;
   if (left <= 0 && !restState.rang) { restState.rang = true; if (left > -3) beep(); }
 }
@@ -749,6 +752,41 @@ function weekReport(prs) {
     .filter(([, x, y]) => x || y).map(([k, x, y]) => `<div><b>${x.toLocaleString('en-US')}</b><span>${k}${had ? `<br>Prev. ${y.toLocaleString('en-US')}` : ''}</span></div>`).join('') || '<p class="sub" style="grid-column:1/-1">Nothing logged in this week.</p>';
   $('wkMsg').textContent = [a.w >= g ? 'Goal reached.' : now ? `${plural(g - a.w, 'more workout')} to reach your goal.` : '', pace ? `Average run pace ${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')} /km.` : ''].filter(Boolean).join(' ');
 }
+// Follow the same exercise as the set editor, including alternating supersets.
+$('restText').onclick = $('sessionNow').onclick = () => {
+  const row = $('todayList').querySelector('[aria-current="step"]');
+  const target = row?.querySelector('.nextSet button') ?? row?.querySelector('input');
+  target?.focus({preventScroll:true});
+  (target ?? row)?.scrollIntoView({block:'center'});
+};
+function sessionTarget(ex,set) {
+  const unit = exTag(ex.name.toLowerCase()).kind==='time' ? 'sec' : 'reps';
+  $('sessionTarget').textContent = set ? [set.w && set.w+' kg',set.r+' '+unit].filter(Boolean).join(' × ') : '';
+}
+function sessionHeader(ex,done,total,equipped) {
+  $('sessionNow').hidden = !ex;
+  if (!ex || !onLog()) return;
+  const sets = setsOf(ex), next = sets.findIndex(q=>!q.d), set = sets[next];
+  const kind = artFor([ex]);
+  $('sessionArt').innerHTML = kind ? workoutArt(kind,[ex],lib.entry,equipped,'sessionCrop') : icon('dumbbell',36);
+  $('sessionExercise').textContent = ex.name;
+  $('sessionStage').textContent = set?.x ? 'Drop set' : 'Set '+(next+1)+' of '+ex.sets;
+  sessionTarget(ex,set);
+  $('sessionSets').textContent = done+' of '+total+' sets done';
+  $('sessionPct').textContent = Math.floor(done/total*100)+'%';
+  $('sessionFill').style.width = done/total*100+'%';
+}
+function finishWorkout() {
+  setRest(0);
+  tickRest();
+  const summary = $('doneCard');
+  summary.scrollIntoView({block:'start'});
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  summary.animate([{opacity:.55,transform:'translateY(12px)'},{opacity:1,transform:'none'}],{duration:350,easing:'ease-out'});
+  summary.querySelector('.finishSeal').animate([{transform:'scale(.55)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:520,easing:'ease-out'});
+  summary.querySelectorAll('.finishStats b').forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:260,delay:100+i*70,fill:'backwards'}));
+}
+
 function render() {
   renderHabits();
   const t = day(cur()), when = active ? 'on ' + shortDate(active) : 'today', goal = t.goal ?? data.goal;
@@ -1059,6 +1097,7 @@ function render() {
   if (form.nextElementSibling !== home) home.before(form); // an open edit sits in its row: take the form out before the rows are replaced
   $('logCard').classList.toggle('off', !t.ex.length);
   $('logLabel').textContent = `Workout ${when}`;
+  sessionHeader(cx,setsDone,setsAll,equipped);
   rows = t.ex.slice();
   $('todayList').innerHTML = t.ex.map((e, i) => {
     // shortcut: at most 30 dots so a huge set count can't flood the page; raise if anyone logs more
@@ -1074,7 +1113,7 @@ function render() {
     const nxt = S.find(q => !q.d), plate = plateHtml(e.name, nxt ? nxt.w : e.kg), range = e.hi > e.lo ? `${e.lo}–${e.hi} ${time ? 's' : 'reps'}` : '';
     const setRow = (q, j, wu) => {
       const at = `data-i="${i}" ${wu ? 'data-wu' : 'data-d'}="${j + 1}"`, nm = `${wu ? 'Warm-up' : 'Set'} ${j + 1}, ${esc(e.name)}`, z = wu ? null : P[j];
-      return `<div class="setrow${q.d ? ' on' : ''}"><span class="sub"${q.x ? ' title="Drop set"' : ''}>${wu ? 'W' : q.x ? 'D' : j + 1}</span><span class="sub tn">${q.d && q.e !== undefined ? effText(q.e) : z ? z.w ? `${z.w}×${z.r}` : z.r : '–'}</span>
+      return `<div class="setrow${q.d ? ' on' : isCur && !wu && q === nxt ? ' nextSet' : ''}"><span class="sub"${q.x ? ' title="Drop set"' : ''}>${wu ? 'W' : q.x ? 'D' : j + 1}</span><span class="sub tn">${q.d && q.e !== undefined ? effText(q.e) : z ? z.w ? `${z.w}×${z.r}` : z.r : '–'}</span>
         <input ${at} data-f="w" inputmode="decimal" value="${q.w || ''}" placeholder="—" aria-label="${nm}, kg"><input ${at} data-f="r" inputmode="numeric" value="${q.r}" aria-label="${nm}, ${time ? 'seconds' : 'reps'}">
         <button type="button" class="dot${q.d ? ' on' : ''}${!wu && pop === `${i}-${j + 1}` ? ' pop' : ''}" ${at} aria-label="${nm}" aria-pressed="${q.d}">${icon('check', 18)}</button></div>`;
     };
@@ -1104,8 +1143,13 @@ function render() {
     const ds = t.ex.map(vs).filter(v => v !== undefined);
     const cmp = [['up', ds.filter(v => v > 0)], ['same', ds.filter(v => v === 0)], ['down', ds.filter(v => v < 0)]]
       .filter(([, l]) => l.length).map(([w, l]) => `${l.length} ${w}`).join(' · ');
-    $('doneCard').innerHTML = `<b class="row" style="gap:6px">${icon('check', 18)}Workout done</b><p class="sub">${[t.t0 && workoutLen(t, false), plural(setsAll, 'set'),
-      kg && `${kg.toLocaleString()} kg moved`, recs && plural(recs, 'record')].filter(Boolean).join(' · ')}</p>
+    const metrics = [[setsAll,'Sets'],[int(kg),'kg moved'],[recs,'Records']];
+    $('doneCard').innerHTML = `<div class="finishHead">
+        <span class="finishSeal" aria-hidden="true">${rankHelmet(ranks[equipped][0])}</span>
+        <div><b>${icon('check',18)} Workout done</b>
+          <p class="sub">${[plural(t.ex.length,'exercise'),t.t0 && workoutLen(t,false)].filter(Boolean).join(' · ')}</p>
+        </div></div>
+      <div class="finishStats">${metrics.map(([value,label],i)=>`<div><b${i===1?' id="finishKg"':''}>${value}</b>${label}</div>`).join('')}</div>
       ${cmp ? `<p class="sub">vs last time: ${cmp}</p>` : ''}
       <p class="label" style="margin:12px 0 0">Next time</p>${t.ex.map(e => { const s = suggest(e.name, null, true);
         return s ? `<p class="next"><span>${esc(e.name)}</span><span class="sub"${s.up ? ' style="color:var(--accent-text)"' : ''}>${s.kg ? `${s.kg} kg × ` : ''}${s.reps}${s.up ? ' ↑' : ''}</span></p>` : ''; }).join('')}`;
@@ -1582,6 +1626,7 @@ $('todayList').onclick = e => {
   save();
   redraw(x, 'button' + Object.entries(b.dataset).map(([k, v]) => `[data-${k}="${v}"]`).join('')); pop = null;
   if (up && x.done >= x.sets) $('todayList').querySelector('[aria-current] .sets')?.scrollIntoView({ block: 'nearest' }); // the next set to do, clear of the rest clock
+  if (up && cur() === today() && !$('doneCard').hidden) finishWorkout();
   if (up) rewards((was === 0 || cur() === today()) && newRecord(x)); // an old day's entry that already counted has no news
 };
 $('undo').onclick = e => {
@@ -1946,6 +1991,8 @@ $('todayList').addEventListener('input', e => {
       S[m].w = v; $('todayList').querySelector(`input[data-i="${n.dataset.i}"][data-d="${m + 1}"][data-f="w"]`).value = v || '';
     }
     syncEntry(x);
+    if (x === currentEx(day(cur()))) sessionTarget(x,S.find(q=>!q.d));
+    if (!$('doneCard').hidden) $('finishKg').textContent = int(day(cur()).ex.reduce((sum,e)=>sum+vol(e),0));
   }
   save();
 });
