@@ -1,6 +1,6 @@
 # Checklist
 
-Branch `claude/eloquent-mccarthy-8mcsgx`. `main` is what the phone runs; nothing here is live until it is merged.
+Isaac work is on `feature/isaac-experience`. See [the release notes](ISAAC.md).
 
 | Area | State |
 | --- | --- |

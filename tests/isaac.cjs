@@ -1,0 +1,32 @@
+const { serve,profile,ok,run }=require('./helper.cjs');
+const {seeds}=require('./seeds.cjs');
+run(async browser=>{
+ const server=await serve();
+ const c=await profile(browser,server.url,{seed:seeds.active()}),p=await c.go();
+ const results=await p.evaluate(async()=>{
+  const {rankOf,loadByMuscle}=await import('./isaac.js');
+  const log={today:{ex:[{name:'a',s:[{d:true},{d:false}],wu:[{d:true}]}]}};
+  const data=loadByMuscle(log,['today'],()=>({primary:['chest'],supporting:['triceps']}));
+  return {ranks:[1,9,10,20,30,40,50,60,75,100,101].map(rankOf),data};
+ });
+ ok('rank thresholds',results.ranks.join()==='Rookie,Rookie,Bronze,Silver,Gold,Platinum,Diamond,Elite,Master,Legend,Legend');
+ ok('one completed set, no warm-ups',results.data.chest.direct===1&&results.data.triceps.load===.5);
+ await p.click('#mapJump');
+ await p.selectOption('#isaacMuscle','chest');
+ ok('Progress reflects recorded history',/direct sets.*Today/.test(await p.textContent('#isaacDetail')));
+ await p.click('#isaacMap [data-mode=training]');
+ ok('training changes the legend',(await p.textContent('#isaacLegend')).includes('Supporting'));
+ await p.click('#rankChip');
+ ok('unearned armor stays locked',await p.locator('#isaacStyle option[value="8"]').evaluate(o=>o.disabled));
+ await p.click('#isaacSide');
+ ok('rear portrait',/rear/.test(await p.getAttribute('#isaacFigure','aria-label')));
+ await c.close();
+ const max=await profile(browser,server.url,{seed:seeds.empty(),ls:{'easysport-isaac-peak':'8'}}),q=await max.go();
+ await q.click('#mapJump');
+ ok('empty history is neutral',(await q.textContent('#isaacDetail')).startsWith('No logged'));
+ await q.click('#rankChip');
+ await q.selectOption('#isaacStyle','3');await q.reload();await q.waitForSelector('body.ready');
+ ok('cosmetics persist independently of current rank',await q.inputValue('#isaacStyle')==='3'&&await q.textContent('#athRank')==='Rookie');
+ ok('no errors',!c.errors.length&&!max.errors.length);
+ await max.close();server.close();
+});

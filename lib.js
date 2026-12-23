@@ -60,25 +60,69 @@ Walking Lunge|quads|dumbbell|w|Long steps, tall torso.
 Goblet Squat|quads|dumbbell|w|Weight at the chest. Elbows inside the knees.
 Standing Calf Raise|calves|machine|w|Full stretch, pause at the top.
 Seated Calf Raise|calves|machine|w|Slow, full range.
-Adductor Machine|quads|machine|w|Bring the legs together, slow return.
+Adductor Machine|adductors|machine|w|Bring the legs together, slow return.
 Hip Thrust|glutes|barbell|w|Upper back on the bench. Finish with level hips.
 Glute Bridge|glutes|bodyweight|bw|Feet flat. Squeeze at the top.
 Cable Kickback|glutes|cable|w|Small lean. Kick back without arching.
-Abductor Machine|glutes|machine|w|Press the knees out, slow return.
+Abductor Machine|abductors|machine|w|Press the knees out, slow return.
 Hanging Leg Raise|abs|bodyweight|bw|No swing. Curl the pelvis up.
 Cable Crunch|abs|cable|w|Hips still. Bring the elbows toward the knees.
 Crunch|abs|bodyweight|bw|Peel the shoulders up, slow down.
 Ab Wheel Rollout|abs|bodyweight|bw|Ribs down. Go only as far as the back stays flat.
-Russian Twist|abs|bodyweight|bw|Rotate from the ribs.
+Russian Twist|obliques|bodyweight|bw|Rotate from the ribs.
 Plank|abs|bodyweight|time|Straight line, glutes tight, breathe.
-Side Plank|abs|bodyweight|time|Elbow under the shoulder, hips high.
+Side Plank|obliques|bodyweight|time|Elbow under the shoulder, hips high.
 Wrist Curl|forearms|dumbbell|w|Forearms supported. Full range.
 Farmer Carry|forearms|dumbbell|time|Stand tall, short steps.
 Sumo Deadlift|glutes|barbell|w|Wide stance, knees out, chest up. Push the floor apart.
 Step-Up|quads|dumbbell|w|Whole foot on the box. Stand up without pushing off the back leg.
 Bodyweight Squat|quads|bodyweight|bw|Keep your heels down.
 Bodyweight Standing Calf Raise|calves|bodyweight|bw|Rise over the ball of the foot, pause, lower slowly.
-Seated Knee Extension (No Machine)|quads|bodyweight|bw|Thigh stays on the seat. Straighten slowly, no kick.`.split('\n').map(l => { const [name, m, eq, kind, cue] = l.split('|'); return { k: name.toLowerCase(), name, m, eq, kind, cue }; });
+Seated Knee Extension (No Machine)|quads|bodyweight|bw|Thigh stays on the seat. Straighten slowly, no kick.
+Wall Tibialis Raise|shins|bodyweight|bw|Lift the front of both feet.
+Seated Toe Raise|shins|bodyweight|bw|Draw toes and forefeet toward the shins.
+Single-Leg Toe Raise|shins|bodyweight|bw|Raise the front of the forward foot.
+Heel Walk|shins|bodyweight|time|Take short steps on your heels.
+Self-Resisted Dorsiflexion|shins|bodyweight|bw|Draw the foot toward your shin.
+Wall Push-Up Plus|serratus|bodyweight|bw|Push away to straight arms.
+Scapular Push-Up|serratus|bodyweight|bw|Let shoulder blades draw closer slightly.
+Forearm Wall Slide|serratus|bodyweight|bw|Slide forearms upward within comfort.
+Dumbbell Serratus Punch|serratus|dumbbell|w|Reach the weight toward the ceiling by lifting the shoulder blade.
+Cable Serratus Punch|serratus|cable|w|Reach the handle forward from the shoulder blade.
+Side-Lying Hip Abduction|abductors|bodyweight|bw|Lift the top leg a short distance.
+Standing Hip Abduction|abductors|bodyweight|bw|Move the other leg out to the side.
+Cable Hip Abduction|abductors|cable|w|Move the cuff away from the pulley.
+Clamshell|abductors|bodyweight|bw|Open the top knee without separating feet.
+Side-Lying Hip Adduction|adductors|bodyweight|bw|Raise the bottom leg slightly.
+Cable Hip Adduction|adductors|cable|w|Draw it inward toward the midline.
+Seated Adductor Squeeze|adductors|bodyweight|time|Press knees gently inward against your hands while breathing.
+Cable Pallof Press|obliques|cable|w|Extend arms without twisting.
+Suitcase Carry|obliques|dumbbell|time|Walk in short even steps.
+Bicycle Crunch|obliques|bodyweight|bw|Turn one shoulder toward the opposite knee as the other leg extends.
+Single-Leg Calf Raise|calves|bodyweight|bw|Rise smoothly onto the ball of the foot.
+Bent-Knee Calf Raise|calves|bodyweight|bw|Raise both heels.
+Reverse Wrist Curl|forearms|dumbbell|w|Lift the backs of your hands.
+Reverse Barbell Curl|forearms|barbell|w|Curl the bar toward the chest.
+Barbell Shrug|back|barbell|w|Lift shoulders toward ears.
+Cable Shrug|back|cable|w|Lift both shoulders evenly.
+Bird Dog|lower back|bodyweight|bw|Reach one arm and opposite leg away.
+Prone Back Extension|lower back|bodyweight|bw|Float the chest slightly off the floor.
+Cable Rear Delt Fly|shoulders|cable|w|Open arms out to the sides.
+Prone T Raise|shoulders|bodyweight|bw|Float the arms just off the floor.
+Knee Push-Up|chest|bodyweight|bw|Lower the chest between the hands.
+Dumbbell Floor Press|chest|dumbbell|w|Pause as upper arms touch the floor.
+Chest-Supported Dumbbell Row|back|dumbbell|w|Pull elbows toward the hips.
+Single-Arm Cable Row|back|cable|w|Pull one handle to the ribs.
+Pike Push-Up|shoulders|bodyweight|bw|Bend elbows and lower the head slightly forward without touching down.
+Concentration Curl|biceps|dumbbell|w|Curl one dumbbell toward the shoulder.
+Dumbbell Kickback|triceps|dumbbell|w|Straighten the elbow behind you.
+Close-Grip Push-Up|triceps|bodyweight|bw|Lower with elbows near the ribs.
+Single-Leg Romanian Deadlift|hamstrings|dumbbell|w|Extend the free leg behind as the torso tips forward.
+Hamstring Walkout|hamstrings|bodyweight|bw|Walk heels outward in small steps.
+Single-Leg Glute Bridge|glutes|bodyweight|bw|Drive the planted heel down to lift the hips.
+Reverse Lunge|quads|bodyweight|bw|Bend both knees within a comfortable range.
+Dead Bug|abs|bodyweight|bw|Extend opposite arm and leg within control.
+Reverse Crunch|abs|bodyweight|bw|Curl the pelvis a little off the floor.`.split('\n').map(l => { const [name, m, eq, kind, cue] = l.split('|'); return { k: name.toLowerCase(), name, m, eq, kind, cue }; });
 const LIB_BY = new Map(LIB.map(x => [x.k, x]));
 // EasySport's older names for the same exercise: they borrow the cue, and the library shows only the one you already use
 const ALIAS = { 'tricep pushdown': 'triceps pushdown', 'cable row': 'seated cable row', 'dips': 'triceps dip', 'bicep curl': 'dumbbell curl',

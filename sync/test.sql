@@ -13,6 +13,7 @@ set role authenticated; set test.uid = '00000000-0000-0000-0000-00000000000a';
 select t.want('first copy', (select ok and rev = 1 from easysport.push(0, '10000000-0000-0000-0000-000000000001', '{"goal":2000}')));
 select t.want('a retry counts once', (select ok and rev = 1 from easysport.push(0, '10000000-0000-0000-0000-000000000001', '{"goal":2000}')));
 select t.want('next change', (select ok and rev = 2 from easysport.push(1, '10000000-0000-0000-0000-000000000002', '{"goal":2200}')));
+select t.want('late retry acknowledges only its original revision', (select ok and rev = 1 from easysport.push(0, '10000000-0000-0000-0000-000000000001', '{"goal":2000}')));
 select t.want('a stale device changes nothing and gets the current copy', (select not ok and rev = 2 and current->>'goal' = '2200' from easysport.push(1, '10000000-0000-0000-0000-000000000003', '{"goal":1}')));
 select t.want('the earlier copy is kept', (select body->>'goal' = '2000' from easysport.history where rev = 1));
 select t.refused('no direct writes', $$update easysport.copies set body = '{}'$$);

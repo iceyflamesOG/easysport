@@ -1,3 +1,5 @@
+import { setupHabits, validHabits, habitProgress, habitPoints } from "./habits.js";
+import { rankOf, setupIsaac, workoutArt } from './isaac.js';
 import { setupLibrary } from './library.js';
 import { setupPlan } from './plan.js';
 import { setupOnboarding } from './onboarding.js';
@@ -90,7 +92,7 @@ const int = n => Math.round(n).toLocaleString('en-US');
 const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const FEELS = ['Easy', 'OK', 'Hard']; // e.feel 1-3, set once every set is ticked
 // exercise tags: the user's choice (data.exInfo, per field) wins over the built-in table, which is never stored
-const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'lower back'];
+const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'lower back', 'shins', 'serratus', 'abductors', 'adductors', 'obliques'];
 const EQUIP = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'other'];
 const EX_DEFAULT = { // lowercase name: [muscle, equipment]
   'bench press': ['chest', 'barbell'], 'incline dumbbell press': ['chest', 'dumbbell'], 'push-up': ['chest', 'bodyweight'],
@@ -353,15 +355,14 @@ function tally(prs, from = '0', to = '9999') {
   }
   n.ckm = Math.round(n.ckm * 10) / 10;
   n.kg = Math.round(n.kg); // 2.5 kg plates leave halves; shown as whole kg
-  n.xp = n.w * 100 + n.r * 75 + n.g * 25 + n.p * 25 + n.k * 250;
+  n.habits = habitProgress(data.habits, today(), from, to);
+  n.xp = n.habits.xp + n.w * 100 + n.r * 75 + n.g * 25 + n.p * 25 + n.k * 250;
   n.weeks = weeks;
   return n;
 }
 // XP to reach level L = 350·(L−1)^1.6: 3 workouts a week + most water days earn ~40–47k XP a year ≈ Lv 20–22 after 1 year, ≈ Lv 45–52 after 4
 const need = L => Math.round(350 * (L - 1) ** 1.6);
 const levelOf = xp => { let L = Math.floor((xp / 350) ** (1 / 1.6)) + 1; while (need(L + 1) <= xp) L++; while (L > 1 && need(L) > xp) L--; return L; };
-const RANKS = [[100, 'Immortal'], [75, 'Ascendant'], [50, 'Legend'], [40, 'Titan'], [30, 'Elite'], [20, 'Warrior'], [10, 'Challenger'], [1, 'Rookie']];
-const rankOf = L => RANKS.find(([m]) => L >= m)[1];
 const RARITY = { Mythic: 'var(--mythic)', Legendary: 'var(--legend)', Epic: 'var(--epic)', Rare: 'var(--water-text)', Common: 'var(--common)' }; // rarest first, as text colours
 const RARITY_DARK = { Mythic: '#F87171', Legendary: '#E3BC4A', Epic: '#C084FC', Rare: '#60A5FA', Common: '#A1A1AA' }; // the share card is always dark
 const RARE = Object.keys(RARITY);
@@ -621,21 +622,21 @@ function timeMachine(prs, st) {
     Object.values(lifts).sort((a, b) => b.s - a.s).slice(0, 5).map(l => row(esc(l.name), l.then, l.now, ' kg')).join('');
 }
 // 0 % when there is no goal, never past 100 % on the bar; the numbers beside it stay the real ones
-const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
+const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id+'Pct').style.setProperty('--arc', Math.min(1,Math.max(0,p))*360+'deg'); $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
 const tracksProt = () => data.prot !== 'off';
 let heroEx = [], heroDo = () => {}; // what the workout card shows and what its button does
 // minutes: about 40 s a set (timed sets their own length), the rest you set, and a minute to change over; to the nearest five
 const lengthOf = L => Math.max(5, Math.round(L.reduce((a, x) => a + x.sets * ((exTag(x.name.toLowerCase()).kind === 'time' ? x.reps : 40) + restLen(x)) + 60, 0) / 300) * 5);
 const musclesOf = L => { const n = {}; for (const x of L) { const m = exTag(x.name.toLowerCase()).m; if (m) n[m] = (n[m] ?? 0) + x.sets; } return cap(Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).join(', ') || ' ').trim(); };
 // the mannequin that shows what this workout trains: at least half of its sets must fall in that picture's groups
-const ART = { push: ['chest', 'shoulders', 'triceps'], pull: ['back', 'biceps', 'forearms'], legs: ['quads', 'hamstrings', 'glutes', 'calves'], posterior: ['hamstrings', 'glutes', 'lower back'], shoulders: ['shoulders'], arms: ['biceps', 'triceps', 'forearms'], core: ['abs', 'lower back'] };
+const ART = { push: ['chest', 'shoulders', 'triceps'], pull: ['back', 'biceps', 'forearms'], legs: ['quads', 'hamstrings', 'glutes', 'calves', 'shins', 'abductors', 'adductors'], posterior: ['hamstrings', 'glutes', 'lower back'], shoulders: ['shoulders'], arms: ['biceps', 'triceps', 'forearms'], core: ['abs', 'lower back', 'obliques', 'serratus'] };
 function artFor(L) {
   const n = {}; let sum = 0;
   for (const x of L) { const m = exTag(x.name.toLowerCase()).m; if (m) { n[m] = (n[m] ?? 0) + x.sets; sum += x.sets; } }
   if (!sum) return '';
   const share = k => ART[k].reduce((a, m) => a + (n[m] ?? 0), 0) / sum, tight = ['shoulders', 'arms', 'core', 'posterior'].find(k => share(k) >= .8);
   const best = tight ?? ['push', 'pull', 'legs'].reduce((a, b) => share(b) > share(a) ? b : a), k = share(best) >= .6 ? best : 'full';
-  return HEROES.includes(k) ? `media/hero-${k}.webp` : '';
+  return HEROES.includes(k) ? k : "";
 }
 // one week in numbers, against the week before; only what was logged
 function weekReport(prs) {
@@ -656,6 +657,7 @@ function weekReport(prs) {
   $('wkMsg').textContent = [a.w >= g ? 'Goal reached.' : now ? `${plural(g - a.w, 'more workout')} to reach your goal.` : '', pace ? `Average run pace ${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')} /km.` : ''].filter(Boolean).join(' ');
 }
 function render() {
+  renderHabits();
   const t = day(cur()), when = active ? 'on ' + shortDate(active) : 'today', goal = t.goal ?? data.goal;
   if (editing && !t.ex.includes(editing)) resetForm(); // deleted, or the day changed under the edit
   $('editBar').hidden = !active;
@@ -700,11 +702,17 @@ function render() {
 
   const lv = levelOf(st.xp), lvFrom = need(lv), lvTo = need(lv + 1);
 
+  const mapDate = today();
+  const equipped = renderIsaac(lv, data.days, Array.from({length:7}, (_,i)=>addDays(mapDate,-i)), lib.entry);
+
   // this week: workouts against the goal, and four small numbers counted Monday to today
   const mon = monday(today()), wkDays = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)), sofar = wkDays.filter(d => d <= today());
   const wk = wkDays.map(workedOut), wc = wk.filter(Boolean).length, wg = weekGoalOf(mon), ws = weekStreak(st.weeks), wa = waterStreak();
   const wkEx = sofar.flatMap(d => data.days[d]?.ex ?? []);
   const wkSets = wkEx.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0), wkRecs = wkEx.filter(e => prs.has(e) && !prs.firsts.has(e)).length;
+  $('weekStrip').innerHTML = wkDays.map((d,i)=>`<span class="${wk[i]?'trained':''}" ${d===mapDate?'aria-current="date"':''}>${'MTWTFSS'[i]}<b>${wk[i]?'✓':Number(d.slice(-2))}</b></span>`).join('');
+  $('weekStats').textContent = [plural(wkSets,'set'),plural(wkRecs,'record'),plural(ws,'week')+' streak'].join('   ·   ');
+  $('weekCard').setAttribute('aria-description', $('weekStats').textContent+' · '+wkDays.filter((_,i)=>wk[i]).join(', '));
   $('wkFill').style.width = `${Math.min(1, wc / wg) * 100}%`;
   $('wkText').textContent = `${wc} of ${wg} workouts`;
   $('weekCard').setAttribute('aria-label', `This week, ${wc} of ${wg} workouts. Open progress`);
@@ -728,7 +736,7 @@ function render() {
     heroEx = ex;
     const art = artFor(ex); // no picture rather than one of other muscles
     $('woArt').hidden = !art; $('woCard').classList.toggle('art', !!art);
-    if (art && !$('woArt').src.endsWith(art)) $('woArt').src = art;
+    $('woArt').innerHTML = art ? workoutArt(art, ex, lib.entry, equipped) : "";
   };
   wb.className = 'btn-block big'; heroDo = () => show('log');
   $('woBar').hidden = !cx;
@@ -814,7 +822,8 @@ function render() {
     $('athLevel').textContent = `Level ${lv}`;
     $('athBar').innerHTML = bar + `<p class="sub" style="margin-top:8px">${st.xp.toLocaleString('en-US')} XP · ${(lvTo - st.xp).toLocaleString('en-US')} to level ${lv + 1}</p>`;
     $('xpList').innerHTML = [['Workouts', st.w, 100], ['Records beaten', st.r, 75], ['Water-goal days', st.g, 25],
-      ['Protein-goal days', st.p, 25], ['Weekly goals hit', st.k, 250]].map(([k, c, p]) =>
+      ['Protein-goal days', st.p, 25], ['Weekly goals hit', st.k, 250],
+      ['Habit days', st.habits.count, habitPoints.daily], ['Consistency bonuses', st.habits.bonuses, habitPoints.bonus]].map(([k, c, p]) =>
       `<li><span>${k}</span><span class="sub">${c} × ${p} = <b style="color:var(--text)">${(c * p).toLocaleString('en-US')}</b></span></li>`).join('');
     const at = attributes(st);
     $('attrCard').classList.toggle('off', !at.length);
@@ -1332,7 +1341,7 @@ const isDay = d => isObj(d) && isNum(d.water) && Array.isArray(d.ex) && d.ex.eve
   (d.cardio === undefined || Array.isArray(d.cardio) && d.cardio.every(c => isObj(c) && Object.keys(c).every(k => ['type', 'min', 'km'].includes(k)) &&
     Object.hasOwn(CARDIO, c.type) && isNum(c.min) && c.min > 0 && optPos(c.km))) &&
   (d.meas === undefined || isObj(d.meas) && Object.entries(d.meas).every(([k, v]) => MEAS.includes(k) && isNum(v) && v > 0));
-const validBackup = x => isObj(x) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
+const validBackup = x => isObj(x) && validHabits(x.habits) && isNum(x.goal) && x.goal > 0 && isObj(x.days) &&
   Object.entries(x.days).every(([k, d]) => isDate(k) && isDay(d)) &&
   (x.templates === undefined || Array.isArray(x.templates) && x.templates.every(p => isObj(p) && typeof p.name === 'string' &&
     (p.lastUsed === undefined || isDate(p.lastUsed)) && Array.isArray(p.ex) && p.ex.every(isEntry))) &&
@@ -1718,7 +1727,7 @@ function openExercise(k, tab = 'tech') {
   trail.push({ tab: at, y: scrollY, k: at === 'exercise' ? exOpen : null });
   exOpen = k; $('renameForm').hidden = true; lib.tab(tab); lib.stop(); render(); show('exercise');
 }
-$('libBtn').onclick = () => lib.open();
+$('dashLibrary').onclick = $('libBtn').onclick = () => lib.open();
 $('exBrowse').onclick = () => pickExercise('Pick an exercise', n => { closeSheet(); $('exName').value = n; $('exName').oninput(); });
 $('exSeg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { exMode = b.dataset.m; render(); } };
 
@@ -2200,6 +2209,8 @@ const lib = setupLibrary({ $, esc, icon, data, cap, plural, exTag, myName, logge
     }
     openEx = x; addOpen = false; exOpen = null; resetForm(); render(); show('log'); rowOf(x).scrollIntoView({ block: 'center' });
   } });
+const renderHabits = setupHabits({ $, data, esc, uid, today, cur, shortDate, monday, addDays, save, render, rewards });
+const renderIsaac = setupIsaac({ $, show, render });
 const plan = setupPlan({ $, esc, icon, data, cap, plural, today, addDays, monday, CARDIO, shares, worked, save, render, openSheet, closeSheet, sheetHead, choice, toast, num, start: startTemplate,
   openDay: d => { calDay = d; calWeek = monday(d); show('history'); } });
 setupOnboarding({ $, esc, data, cap, plural, PROGRAMMES, progTemplates, progInfo, lengthOf, exTag, uid, plan: () => plan, day, today, pGoal, save, render, show });

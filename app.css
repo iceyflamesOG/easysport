@@ -433,3 +433,106 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
   main > * { break-inside:avoid; }
   main > .c2 { -webkit-column-break-before:always; break-before:column; }
 }
+
+/* Isaac uses the same rank ledger and anatomy regions across screens. */
+.wordmark svg { width: min(154px,43vw); height: auto; }
+.wordmark path:last-child { fill: currentColor; }
+#rankChip { display:flex; align-items:center; gap:5px; margin-left:auto; padding:0 6px; color:var(--text); font-size:13px; }
+#rankChip svg { width:34px; height:34px; border-radius:50%; }
+#isaacFigure { flex:0 0 43%; max-width:142px; }
+#isaacFigure svg { display:block; width:100%; overflow:hidden; border-radius:16px; }
+.isaacControls,.isaacModes { display:flex; align-items:end; gap:8px; margin:12px 0; }
+.isaacControls label { flex:1; min-width:0; color:var(--muted); font-size:13px; }
+.isaacControls select,#isaacMuscle { width:100%; min-width:0; display:block; }
+.isaacControls button { flex:none; }
+.isaacModes button { flex:1; background:var(--raise); color:var(--text); padding:8px; font-size:14px; }
+.isaacModes button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+#isaacBodies { display:flex; background:radial-gradient(ellipse,#363a45,#11151b); padding:10px 0; border-radius:16px; justify-content:center; }
+#isaacBodies figure { width:49%; max-width:210px; text-align:center; margin:0; color:#bbc3cf; font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+#isaacBodies svg { width:100%; display:block; }
+#isaacBodies path { mix-blend-mode:hard-light; fill-opacity:.82; cursor:pointer; pointer-events:all; }
+#isaacBodies path.chosen,#isaacBodies path:hover { stroke:white; stroke-width:3; }
+#isaacLegend { display:flex; justify-content:center; flex-wrap:wrap; gap:5px 12px; margin:12px 0; font-size:12px; }
+#isaacLegend span:before { content:''; display:inline-block; width:9px; height:9px; margin-right:4px; background:var(--dot); border-radius:50%; }
+#mapJump { display:grid; grid-template-columns:1fr auto; text-align:left; row-gap:4px; }
+#mapJump span:last-child { grid-column:2; grid-row:1/3; font-size:24px; color:var(--accent-text); }
+#mapSummary { font-size:13px; font-weight:400; color:var(--muted); }
+@media (max-width:374px) { #rankChip span { display:none; } }
+#rankChip { background:var(--raise); padding:0 8px; }
+#mapJump { width:100%; color:var(--text); }
+.isaacControls select,#isaacMuscle { height:48px; padding-block:0; }
+#isaacDetail { font-size:14px; }
+#isaacMap { scroll-margin-top:12px; }
+#isaacMap summary { cursor:pointer; padding:10px 0; }
+#woArt svg { height:100%; width:100%; display:block; }
+#woArt { right:-8%; }
+#woArt .zone { mix-blend-mode:hard-light; opacity:.87; }
+#isaacFigure svg { background:#101115; }
+.isaacControls select,#isaacMuscle {
+  appearance:none; padding-right:30px; line-height:1.35;
+  background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%),linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%; background-repeat:no-repeat; background-size:5px 5px;
+}
+
+/* Training dashboard */
+.pagehead[data-tab=today] {display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px}
+.pagehead[data-tab=today] h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
+.pagehead[data-tab=today] p {grid-column:1/-1}
+#dashLibrary {border:1px solid var(--line);border-radius:24px;padding:0 16px;font-size:14px}
+#woCard {border-radius:24px;background:radial-gradient(ellipse at 87% 24%,#b5e55328,transparent 52%),linear-gradient(125deg,var(--card) 50%,#84975c1a);border:1px solid var(--line)}
+#woCard.art:before {content:'';position:absolute;inset:0 0 32% 53%;background:repeating-linear-gradient(110deg,transparent 0 25px,#b6d68515 26px 34px);z-index:-2}
+#woLabel {color:var(--accent-text);font-size:11px;letter-spacing:.14em;font-weight:800}
+#woTitle {font-size:clamp(26px,8.3vw,40px);letter-spacing:-.045em;font-weight:800;margin:10px 0}
+#woCard #woArt {right:-5%;width:55%}
+#woBtn {border-radius:15px}
+#weekCard {border-radius:20px;gap:14px}
+#weekCard .gline>span {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+#weekStrip {width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px;color:var(--muted);text-align:center}
+#weekStrip b {margin:6px auto 0;display:grid;place-items:center;border-radius:50%;height:32px;width:32px;background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text);font-size:14px}
+#weekStrip .trained b {color:var(--on-accent);background:var(--accent)}
+#weekStrip [aria-current] b {outline:1px solid var(--accent-text);outline-offset:2px}
+#weekStats {font-size:14px;color:var(--muted);white-space:pre-wrap}
+#weekCard .bar {height:4px}
+#goalCards .target {border-radius:20px;--meter:var(--accent-text)}
+#goalCards .target:first-child {--meter:#48b2ed}
+#goalCards .gline {grid-template-columns:1fr auto;gap:3px}
+#goalCards .ic,#goalCards .bar {display:none}
+#goalCards .gpct {display:grid;place-items:center;align-self:center;position:relative;min-width:48px;height:48px;font-size:12px;color:var(--text)}
+#goalCards .gpct:before {content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--meter) var(--arc),var(--line) 0);mask:radial-gradient(closest-side,transparent 79%,black 82%)}
+#goalCards .target>button:last-child {color:var(--text);border:1px solid var(--line);background:color-mix(in srgb,var(--meter) 13%,var(--card));border-radius:12px}
+#mapJump {border-radius:18px;border-left:3px solid var(--accent)}
+@media(max-width:370px){#goalCards .gline {grid-template-columns:1fr;justify-items:center;text-align:center}#goalCards .gpct {grid-row:1}}
+.stage.motion {background:radial-gradient(ellipse,#303640,#0d1015 75%)}
+.motion svg {height:100%;width:100%}
+.motion+.vctl .play {width:74px;border-radius:16px;padding:0 8px}
+.motion+.vctl input {min-width:0}
+.motion+.vctl .sub {text-align:center;font-size:13px;margin:6px 0}
+
+/* Personal routines */
+#habitCard h2,#habitTitle {margin:0;font-size:21px;letter-spacing:-.03em}
+#habitCard .bar {height:5px;margin:12px 0}
+#habitCard .sub {margin:4px 0 8px}
+#habitCard [data-add],#habitDialog [data-week] {color:var(--accent-text);min-width:44px}
+.habitLine {display:flex;align-items:center;border-top:1px solid var(--line);gap:4px}
+.habitLine button,.habitReview,.habitWeek [data-edit] {background:none;color:var(--text);padding:0;text-align:left;overflow-wrap:anywhere}
+.habitLine [data-edit] {min-width:44px;text-align:center;color:var(--muted)}
+.habitLine [data-check] {flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 0;font-weight:400}
+.habitLine i {border:2px solid var(--muted);border-radius:50%;width:26px;height:26px;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800}
+.habitLine [aria-pressed=true] i,.habitDays [aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.habitLine small,.habitWeek small {display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:3px}
+.habitLine button>small {margin-left:auto;white-space:nowrap}
+.habitReview {display:flex;justify-content:space-between;align-items:center;width:100%;font-size:14px;color:var(--accent-text);border-top:1px solid var(--line);margin-bottom:-6px}
+.habitReview span,#habitDialog [data-week] {font-size:23px}
+#habitForm label,#habitForm fieldset {display:block;margin:14px 0;border:none;padding:0;min-width:0}
+#habitForm input {display:block;width:100%;margin-top:6px}
+#habitForm [role=alert] {color:var(--red);margin:12px 0}
+.habitDays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}
+.habitDays button {min-width:0;padding:6px 0;font-size:14px;background:var(--track);color:var(--text);border-radius:10px}
+.habitWeek {margin:12px 0;border-top:1px solid var(--line)}
+#habitDialog .btn-block {margin-top:10px;overflow-wrap:anywhere}
+#habitDialog button:disabled {opacity:.45}
+.habitXP summary {cursor:pointer;padding:12px 0;color:var(--accent-text);font-size:14px;font-weight:650}
+.habitMilestone {display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:13px;color:var(--muted)}
+.habitMilestone span {display:flex;gap:4px;flex:1}
+.habitMilestone i {flex:1;height:6px;border-radius:4px;background:var(--track)}
+.habitMilestone .earned {background:var(--accent)}

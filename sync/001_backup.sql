@@ -31,7 +31,8 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
   select a.rev into was from easysport.applied a where a.user_id = me and a.op = push.op;
   select c.rev, c.body into now_rev, now_body from easysport.copies c where c.user_id = me;
-  if was is not null then return query select true, now_rev, null::jsonb; return; end if;
+  -- A retry acknowledges only its own revision. Later writes must still be merged.
+  if was is not null then return query select true, was, null::jsonb; return; end if;
   if coalesce(now_rev, 0) <> base_rev then return query select false, coalesce(now_rev, 0), now_body; return; end if;
   if now_rev is not null then insert into easysport.history values (me, now_rev, now_body) on conflict do nothing; end if;
   insert into easysport.copies values (me, base_rev + 1, push.body, now()) on conflict (user_id) do update set rev = excluded.rev, body = excluded.body, updated_at = now();
@@ -44,6 +45,7 @@ end $$;
 create function easysport.erase() returns void language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'sign in first' using errcode = '28000'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0));
   delete from easysport.copies where user_id = auth.uid(); delete from easysport.history where user_id = auth.uid(); delete from easysport.applied where user_id = auth.uid();
 end $$;
 revoke all on function easysport.push, easysport.erase from public, anon;

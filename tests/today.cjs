@@ -6,7 +6,7 @@ run(async b => {
   jobs.push((async () => {
     const T = n => 'today: ' + n, c = await profile(b, s.url, { seed: seeds.planned() }), p = await c.go();
     ok(T('planned workout'), await txt(p, '#woTitle') === 'Push day' && /^6 exercises · about \d+ min$/.test(await txt(p, '#woSub')) && await txt(p, '#woMus') === 'Chest, shoulders, triceps', await txt(p, '#woSub'));
-    ok(T('its picture shows the same muscles'), (await p.getAttribute('#woArt', 'src')) === 'media/hero-push.webp');
+    ok(T('its picture shows the same muscles'), await p.isVisible('#woArt [data-view=front] [data-target=chest]') && await p.isVisible('#woArt [data-target=triceps]'));
     ok(T('goal numbers'), await txt(p, '#hwPct') === '60%' && await txt(p, '#hpPct') === '64%');
     await p.click('#tilePlus'); await pause(p);
     ok(T('quick add stays on Today'), await txt(p, '#hwNum') === '1.4' && await p.isVisible('#woCard'));

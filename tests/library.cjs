@@ -18,7 +18,7 @@ run(async b => {
     ok(T('main matches come first, helpers in their own group'), heads[0] === 'Main target: quads' && heads[1] === 'Quads help', heads);
     await p.click('#lbEq [data-v=none]'); await pause(p);
     const rows = await p.locator('#lbOut .exrow b').allTextContents();
-    ok(T('No equipment keeps only what needs nothing'), rows.join() === 'Bodyweight Squat,Seated Knee Extension (No Machine)', rows);
+    ok(T('No equipment keeps only what needs nothing'), rows.join() === 'Bodyweight Squat,Seated Knee Extension (No Machine),Reverse Lunge', rows);
     await p.evaluate(() => scrollTo(0, 200)); await pause(p, 60);
     await p.click('[data-open="bodyweight squat"]'); await pause(p);
     ok(T('detail opens'), await p.textContent('#exTitle') === 'Bodyweight Squat');
@@ -78,7 +78,7 @@ run(async b => {
     ok(T('nothing found says so and offers a way out'), (await find('zzz')).length === 0 && await p.isVisible('[data-drop=all]'));
     await p.click('#lbOut [data-drop=all]'); await pause(p, 60); const total = await hits(p);
     await p.click('#lbArea [data-v=back]'); await p.click('#lbEq [data-v=dumbbell]'); await pause(p, 60);
-    ok(T('filters combine'), (await p.locator('#lbOut .exrow b').allTextContents()).join() === 'One-Arm Dumbbell Row,Shrug,Farmer Carry' && total > 78, await hits(p));
+    ok(T('filters combine'), (await p.locator('#lbOut .exrow b').allTextContents()).join() === 'One-Arm Dumbbell Row,Shrug,Farmer Carry,Chest-Supported Dumbbell Row' && total > 78, await hits(p));
     await p.click('#lbClear'); await p.click('#lbList'); await pause(p, 60);
     ok(T('the list has every muscle of the map'), await p.locator('#lbNames .chip').count() === 21);
     await p.locator('#lbNames [data-v=calves]').focus(); await p.keyboard.press('Enter'); await pause(p, 60);
