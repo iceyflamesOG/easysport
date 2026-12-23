@@ -5,6 +5,7 @@ run(async browser=>{
  for (const [label,names,expected] of [
    ['Upper 8–12',['Bench Press','Lat Pulldown','Seated Cable Row','Dumbbell Shoulder Press','Dumbbell Curl','Triceps Pushdown'],350],
    ['Lower',['Leg Press','Standing Calf Raise'],466],
+   ['Lower with core',['Leg Press','Standing Calf Raise','Plank'],548],
    ['Full',['Leg Press','Bench Press'],744]
  ]){
    const seed=seeds.planned();

@@ -37,7 +37,10 @@ run(async b => {
     if (dw < 7) {
       await nav(p, 'workout'); await p.click('#planList .now button'); await p.locator('#sheet [data-s=move]').first().click(); await p.locator('#sheet [data-s=to]').first().click(); await pause(p);
       const L = await p.locator('#planList li').allTextContents(); ok(T('moving changes this week only'), L[dw].includes('Leg day') && !L[dw - 1].includes('Leg day') && (await idb(p)).plan[dw].length === 2, L);
-      await nav(p, 'today'); ok(T('the run is left for today'), (await txt(p, '#woTitle')).startsWith('Run 25 min')); await p.click('#woBtn'); await pause(p);
+      await nav(p, 'today'); ok(T('the run is left for today'), (await txt(p, '#woTitle')).startsWith('Run 25 min'));
+      ok(T('Isaac runs on the planned card'),await p.locator('#woArt img').evaluate(async img=>{await img.decode();return img.clientWidth>0}));
+      if(process.env.SHOTS)await p.screenshot({path:'/tmp/run.png'});
+      await p.click('#woBtn'); await pause(p);
       ok(T('its numbers are filled in'), await p.inputValue('#cMin') === '25' && await p.inputValue('#cKm') === '4'); await p.click('#cardioForm [type=submit]'); await pause(p); await nav(p, 'today'); ok(T('done'), await txt(p, '#woTitle') === 'Workout done');
     } else console.log('skip plan: moving needs a day left in the week');
     await p.reload(); await p.waitForSelector('body.ready'); ok(T('stored'), !!(await idb(p)).plan[dw]);

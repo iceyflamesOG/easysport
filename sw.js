@@ -2,17 +2,17 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = '5e2661a68db70623';
+const VERSION = '746aa27294e80109';
 const FILES = {
   "anatomy.js": "0b6698676bb89ea7",
-  "app.css": "270a37f4415e7eb1",
-  "app.js": "2721bd939809480a",
+  "app.css": "e3d429c9c23a03d5",
+  "app.js": "e892ea2d83f72996",
   "exercises.js": "bdd9d918137f3984",
   "habits.js": "07d772b066c7ba7f",
   "health.js": "0fcef778eb4f1f47",
   "icon.png": "f6d21895153ab0d5",
-  "index.html": "2431b965360aaddb",
-  "isaac.js": "3cd9b853d00130c0",
+  "index.html": "1b89cce56917de88",
+  "isaac.js": "764b91f21e4cc6c5",
   "lib.js": "9c097643b9bd0e52",
   "library.js": "bbd20d86f45a340a",
   "manifest.json": "13447e6315d9ed29",
@@ -33,6 +33,7 @@ const FILES = {
   "media/hero-shoulders.webp": "6b1547a850eeefe0",
   "media/isaac-back.webp": "3ff4c9c570ab6b07",
   "media/isaac-front.webp": "6f22117ad387d9b5",
+  "media/isaac-run.webp": "004f64a74df1cd71",
   "media/manifest.json": "278357cfddbcf007",
   "media/maskable.png": "29e5d3af6aa912bd",
   "media/ranks-1.webp": "c048a4fd842be90b",
