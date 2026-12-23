@@ -301,6 +301,7 @@
 <section id="planCard" data-tab="workout">
   <div class="planHead"><h2>Your week</h2><span id="planProgress"></span></div><p id="planSub" class="sub"></p>
   <ul id="planList" class="plan" style="margin:8px 0 0"></ul>
+  <button id="adaptWeek" type="button" class="btn-block">Adaptive programme</button>
   <button id="planBtn" type="button" class="ghost btn-block" style="margin-top:12px"></button>
 </section>
 <section id="progList" class="progs off" data-tab="workout" style="margin-top:0"></section>
@@ -526,6 +527,7 @@
     <li><label for="cRest" class="set">Rest (seconds)</label><input id="cRest" data-cfg="rest" type="number" min="5" max="900" inputmode="numeric" class="num" placeholder="120"></li>
     <li><label for="cSound" class="set">Rest timer sound</label><select id="cSound" data-cfg="sound" style="width:auto"><option value="">On</option><option value="off">Off</option></select></li>
     <li><label for="cEffort" class="set">Effort per set</label><select id="cEffort" data-cfg="effort" style="width:auto"><option value="">Off</option><option value="rir">Reps left (RIR)</option><option value="rpe">RPE</option></select></li>
+    <li><label for="ratingTips" class="set">Deload after hard sessions</label><select id="ratingTips" data-cfg="easy.disableRatings" style="width:auto"><option value="">Suggest</option><option value="1">Off</option></select></li>
     <li><label for="cEasy" class="set">Easy week every</label><select id="cEasy" data-cfg="easy.every" style="width:auto"><option value="">Off</option><option value="6">6 weeks</option><option value="8">8 weeks</option><option value="10">10 weeks</option><option value="12">12 weeks</option></select></li>
   </ul>
 </section>

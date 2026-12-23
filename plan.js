@@ -18,7 +18,7 @@ export function setupPlan(ctx) {
     const complete = scheduled.filter(d => on(d).every(item => doneItem(item, data.days[d])));
     $('planProgress').textContent = scheduled.length ? complete.length+' / '+scheduled.length+' days done' : '';
     $('planSub').textContent = active() ? 'Tap a day to move or change it.' : 'Give your workouts a day and Today offers the right one. Runs can share a day with lifting.';
-    $('planList').innerHTML = !active() ? '' : dates.map(d => {
+    $('planList').innerHTML = !active() && !scheduled.length ? '' : dates.map(d => {
       const L = on(d) ?? [], x = data.days[d], done = L.filter(i => doneItem(i, x)).length, extra = !L.length && worked(x);
       return `<li${d === td ? ' class="now"' : ''}><button type="button" data-pd="${d}"${d === td ? ' aria-current="date"' : ''}><span class="planDate">${wday(d).slice(0, 3)} <b>${Number(d.slice(-2))}</b></span><span${L.length ? '' : ' class="sub"'}>${L.length ? esc(L.map(label).join(' + ')) : extra ? 'Extra workout' : 'Rest'}${data.planAt?.[d] ? ' <span class="sub">(this week)</span>' : ''}</span>
         ${L.length && done === L.length || extra ? `<span class="okmark">${icon('check', 18)}<span class="sr">done</span></span>` : icon('chevR', 18).replace('class="ic"', 'class="ic chev"')}</button></li>`;
@@ -70,5 +70,5 @@ export function setupPlan(ctx) {
   function spread(T, n = data.weekGoal) { if (T.length) data.plan = Object.fromEntries(DAYS[n].map((d, i) => [d, [{ t: T[i % T.length].id }]])); }
   $('planBtn').onclick = planSheet;
   $('planList').onclick = e => { const b = e.target.closest('[data-pd]'); if (b) dateSheet(b.dataset.pd); };
-  return { on, next, label, doneItem, tpl, week, spread, planSheet, active, wday };
+  return { dateSheet, setAt, on, next, label, doneItem, tpl, week, spread, planSheet, active, wday };
 }

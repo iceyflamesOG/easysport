@@ -837,3 +837,6 @@ section.fold {border-radius:18px}
 #coachReason,#coachPace { font-size:.9rem; line-height:1.45; }
 #coachPace:not(:empty) { margin-top:8px; }
 #weeklyCoach #coachAction { background:var(--card); margin-top:12px; }
+.adaptDays .check { width:100%; overflow-wrap:anywhere; }
+.adaptDays + p { margin:12px 0; }
+#adaptWeek { background:var(--raise); color:var(--accent-text); }
