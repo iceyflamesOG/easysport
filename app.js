@@ -238,6 +238,8 @@ function show(tab) {
   document.body.classList.toggle('setup', tab === 'setup'); // the welcome screen has no header or tabs
   const home = { library: 'workout', exercise: 'workout', log: 'workout', water: 'today', recovery: 'today', year: 'history', settings: 'athlete' }[tab] ?? tab; // the tab an inner screen belongs to
   document.querySelectorAll('[data-show]').forEach(b => b.dataset.show === home ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if(home==='athlete') $('rankChip').setAttribute('aria-current','page');
+  else $('rankChip').removeAttribute('aria-current');
   // inner screens (water, log, settings, exercise) aren't remembered, so ← Back and a reload land on the last real tab
   if (TABS.includes(tab)) sessionStorage.setItem('easysport-tab', tab);
   if (addOpen && tab !== 'log' && tab !== 'exercise') { addOpen = false; addUI(); }
@@ -761,7 +763,7 @@ function render() {
     hero('Today', 'Rest day', nx ? `Next: ${nx.L.map(plan.label).join(' + ')}, ${nx.d === addDays(cur(), 1) ? 'tomorrow' : plan.wday(nx.d)}` : 'Nothing planned this week.', '', 'View week', [['other', 'Train anyway']]);
     wb.className = 'btn-block big ghost'; wb.textContent = 'View week'; heroDo = () => toWeek();
   } else {
-    hero('Today', 'Choose a workout', 'Start from a programme, browse the library, or just log what you do.', '', 'Choose a programme', [['lib', 'Library'], ['log', 'Quick log']]);
+    hero('Today', 'Choose a workout', 'Start from a programme or log your own workout.', '', 'Choose a programme', [['log', 'Quick log']]);
     heroDo = () => { show('workout'); $('progList').classList.remove('off'); $('progBtn').setAttribute('aria-expanded', true); $('progBtn').scrollIntoView(); };
   }
   coachTip(t, next, todays && !next);
@@ -1624,7 +1626,6 @@ const pickWorkout = () => openSheet(`${sheetHead('Choose a workout')}<ul>${data.
 $('woCard').addEventListener('click', e => {
   const k = e.target.closest('[data-hero]')?.dataset.hero;
   if (k === 'see') heroSheet();
-  if (k === 'lib') lib.open();
   if (k === 'log') show('log');
   if (k === 'week') toWeek();
   if (k === 'other') pickWorkout();
@@ -1727,7 +1728,7 @@ function openExercise(k, tab = 'tech') {
   trail.push({ tab: at, y: scrollY, k: at === 'exercise' ? exOpen : null });
   exOpen = k; $('renameForm').hidden = true; lib.tab(tab); lib.stop(); render(); show('exercise');
 }
-$('dashLibrary').onclick = $('libBtn').onclick = () => lib.open();
+$('libBtn').onclick = () => lib.open();
 $('exBrowse').onclick = () => pickExercise('Pick an exercise', n => { closeSheet(); $('exName').value = n; $('exName').oninput(); });
 $('exSeg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { exMode = b.dataset.m; render(); } };
 

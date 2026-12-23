@@ -1,7 +1,7 @@
 const {serve, profile, ok, run, idb, day}=require('./helper.cjs');
 run(async browser=>{
  const server=await serve(),c=await profile(browser,server.url),p=await c.go();
- await p.click('#dashLibrary');
+ await p.click('.tabs [data-show=workout]');await p.click('#libBtn');
  await p.click('#lbList');
  const groups=await p.locator('#lbNames button').evaluateAll(nodes=>nodes.map(b=>b.dataset.v));
  for(const m of groups){
@@ -24,7 +24,7 @@ run(async browser=>{
  await p.click('#exAdd');
  ok('new exercise logs', (await idb(p)).days[day()].ex.length===1);
  await p.click('.tabs [data-show=today]');
- await p.click('#dashLibrary');
+ await p.click('.tabs [data-show=workout]');await p.click('#libBtn');
  await p.fill('#lbQ','dumbbell floor press');
  await p.click('[data-open="dumbbell floor press"]');
  await p.click('#moreMoves summary');
