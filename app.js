@@ -715,7 +715,8 @@ function render() {
   const wkEx = sofar.flatMap(d => data.days[d]?.ex ?? []);
   const wkSets = wkEx.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0), wkRecs = wkEx.filter(e => prs.has(e) && !prs.firsts.has(e)).length;
   $('weekStrip').innerHTML = wkDays.map((d,i)=>`<span class="${wk[i]?'trained':''}" ${d===mapDate?'aria-current="date"':''}>${'MTWTFSS'[i]}<b>${wk[i]?'✓':Number(d.slice(-2))}</b></span>`).join('');
-  $('weekStats').textContent = [plural(wkSets,'set'),plural(wkRecs,'record'),plural(ws,'week')+' streak'].join('   ·   ');
+  $('weekStats').innerHTML = [[wkSets,'Sets'],[wkRecs,'Records'],[ws,'Week streak']]
+    .map(([value,label]) => `<span><b>${value}</b> ${label}</span>`).join(' ');
   $('weekCard').setAttribute('aria-description', $('weekStats').textContent+' · '+wkDays.filter((_,i)=>wk[i]).join(', '));
   $('wkFill').style.width = `${Math.min(1, wc / wg) * 100}%`;
   $('wkText').textContent = `${wc} of ${wg} workouts`;
@@ -1018,11 +1019,24 @@ function render() {
         return s ? `<p class="next"><span>${esc(e.name)}</span><span class="sub"${s.up ? ' style="color:var(--accent-text)"' : ''}>${s.kg ? `${s.kg} kg × ` : ''}${s.reps}${s.up ? ' ↑' : ''}</span></p>` : ''; }).join('')}`;
   }
 
-  $('tplList').innerHTML = data.templates.map((p, i) =>
-    `<li><button type="button" class="link" data-tpl="${i}" style="flex:1;min-width:0;min-height:44px;color:var(--text);overflow-wrap:anywhere"><b>${esc(p.name)}</b><br><span class="sub">${plural(p.ex.length, 'exercise')} · ${ago(p.lastUsed)}</span></button>
-     <span class="acts" style="align-self:center"><button type="button" class="start btn-sm" data-start="${i}">Start</button>
-     <button type="button" data-del="${i}" aria-label="Delete template ${esc(p.name)}">${icon('x', 18)}</button></span></li>`).join('')
-    || '<li class="sub">No templates yet.</li>';
+  if (!$('tplList').closest('section').hidden) {
+    $('tplList').innerHTML = data.templates.map((p, i) => {
+      const kind = artFor(p.ex), muscles = musclesOf(p.ex);
+      const preview = kind ? workoutArt(kind, p.ex, lib.entry, equipped, 'tplCrop'+i) : icon('barbell', 28);
+      return `<li class="templateCard">
+        <button type="button" class="link" data-tpl="${i}">
+          <span class="templateArt" aria-hidden="true">${preview}</span>
+          <span class="templateCopy"><b>${esc(p.name)}</b>
+            <span class="sub">${plural(p.ex.length, 'exercise')}${p.ex.length ? ' · ~'+lengthOf(p.ex)+' min' : ''}</span>
+            ${muscles ? `<span class="templateMuscles">${esc(muscles)}</span>` : ''}
+          </span>
+        </button>
+        <div class="templateActions"><span class="sub">${ago(p.lastUsed)}</span>
+          <button type="button" data-del="${i}" aria-label="Delete template ${esc(p.name)}">${icon('x', 18)}</button>
+          <button type="button" class="start btn-sm" data-start="${i}" aria-label="Start ${esc(p.name)}">${icon('play', 16)}Start</button>
+        </div></li>`;
+    }).join('') || '<li class="sub">No templates yet.</li>';
+  }
 
   home.hidden = !data.templates.length;
   $('logTpls').innerHTML = data.templates.map((p, i) =>

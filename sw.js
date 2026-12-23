@@ -2,17 +2,17 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = 'c25b193855f303d2';
+const VERSION = '8a74a5541c438f46';
 const FILES = {
   "anatomy.js": "0b6698676bb89ea7",
-  "app.css": "50fcdc13aa37f774",
-  "app.js": "4c00a7d9f80897db",
+  "app.css": "0c675ae9bf9b844e",
+  "app.js": "80b66e8acf5557da",
   "exercises.js": "bdd9d918137f3984",
   "habits.js": "07d772b066c7ba7f",
   "health.js": "0fcef778eb4f1f47",
   "icon.png": "f6d21895153ab0d5",
-  "index.html": "09ed7b7fe56a4923",
-  "isaac.js": "6b6f8168d022ac46",
+  "index.html": "759fb360e4f22062",
+  "isaac.js": "a8608eeb2df8c553",
   "lib.js": "9c097643b9bd0e52",
   "library.js": "bbd20d86f45a340a",
   "manifest.json": "13447e6315d9ed29",
@@ -47,7 +47,7 @@ const FILES = {
   "media/touch.png": "a8f185ae8fb9a693",
   "motion.js": "5b9b338ff3b1774b",
   "onboarding.js": "b0b0a26e44e2d2a0",
-  "plan.js": "5f196e4069da92b6",
+  "plan.js": "ffb00297863ddd8b",
   "silhouettes.js": "57bd1e6ec88cb4d2",
   "store.js": "f1d26b586888c228"
 };

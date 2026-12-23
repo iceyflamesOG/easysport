@@ -142,7 +142,7 @@ export function setupIsaac({$,show,render}) {
 }
 
 // Draw only muscles from the selected workout. A main target takes precedence.
-export function workoutArt(kind, exercises, lookup, equipped) {
+export function workoutArt(kind, exercises, lookup, equipped, clipId = 'trainingCrop') {
   const targets = exercises.map(e=>lookup(e.name.toLowerCase()));
   const main = new Set(targets.flatMap(x=>x.primary));
   const help = new Set(targets.flatMap(x=>x.supporting));
@@ -150,7 +150,10 @@ export function workoutArt(kind, exercises, lookup, equipped) {
   const legs = [...main].some(m=>lower.has(m));
   const trunk = m => m==='erectors' || AREAS.core.includes(m);
   const upper = [...main].some(m=>!lower.has(m) && !trunk(m));
+  // For mixed routines pick the view that exposes more primary targets.
+  const visible = side => [...main].filter(m => ANATOMY[side].parts[m]).length;
   const rear = ['pull','posterior'].includes(kind) ||
+    (kind === 'full' && upper && visible('back') > visible('front')) ||
     (!upper && (main.has('hamstrings') || main.has('glutes') || main.has('erectors')) && !main.has('quads') && !main.has('shins'));
   const side = rear ? 'back' : 'front';
   // Mixed push/pull sessions are still upper body. Keep the whole figure only for mixed body regions.
@@ -162,8 +165,8 @@ export function workoutArt(kind, exercises, lookup, equipped) {
   const trim=['#77808b','#d58d61','#e1e6ef','#ffcb50','#8af1ef','#3f9fff','#b074ff','#ff3548','#edbf54'][equipped];
   const crest=rear?'M150 46Q151 13 190 13T230 46L229 52Q190 39 151 52Z':'M150 51Q151 13 190 13T230 51Z';
   return `<svg viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMin meet" data-region="${legs ? upper ? 'full' : 'lower' : 'upper'}" data-view="${side}">
-    <defs><clipPath id="trainingCrop"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs>
-    <g clip-path="url(#trainingCrop)"><image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
+    <defs><clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs>
+    <g clip-path="url(#${clipId})"><image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
     <path d="${crest}" class="zone" fill="${trim}"/>
     <path d="${rear?'M154 71 Q190 62 226 71':'M157 57 Q190 61 223 57'}" stroke="${equipped===8?'#C4F042':trim}" stroke-width="3" fill="none"/>
   </g></svg>`;
