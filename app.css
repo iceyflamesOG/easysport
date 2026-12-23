@@ -807,3 +807,15 @@ section.fold {border-radius:18px}
   overflow-wrap: anywhere;
 }
 .recoveryPanel button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+#performanceCard p { margin: 12px 0; }
+#trendRows .trendRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.trendRow span { color: var(--accent-text); font-size: .88rem; }
+.trendRow small { flex-basis: 100%; }
