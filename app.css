@@ -210,7 +210,7 @@ body.resting { padding-bottom:calc(env(safe-area-inset-bottom) + 152px); }
 
 /* one row per set: number, last time, weight, reps, tick */
 .sets { margin-top:10px; }
-.setrow { display:grid; grid-template-columns:20px 60px minmax(0, 1fr) minmax(0, 1fr) 44px; gap:8px; align-items:center; margin-top:8px; }
+.setrow { display:grid; grid-template-columns:44px minmax(32px,52px) minmax(0,1fr) minmax(0,1fr) 44px; gap:4px; align-items:center; margin-top:8px; }
 .setrow.h { margin:0; font-size:13px; color:var(--muted); text-align:center; }
 .setrow input { padding:8px 4px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
 .setrow.on input { border-color:transparent; }
@@ -819,3 +819,15 @@ section.fold {border-radius:18px}
 }
 .trendRow span { color: var(--accent-text); font-size: .88rem; }
 .trendRow small { flex-basis: 100%; }
+#todayList .setType,.setBadge { padding:0; min-height:44px; min-width:0; font-weight:800; border-radius:12px; color:var(--ink-set,var(--text)); background:color-mix(in srgb,currentColor 10%,transparent); }
+.setBadge { display:inline-grid; place-items:center; width:36px; margin-right:8px; }
+.kindW { --ink-set:light-dark(#904400,#ffb055) }
+.kindD { --ink-set:light-dark(#175696,#75b9ff) }
+.kindF { --ink-set:light-dark(#ac2036,#ff818a) }
+.kindB { --ink-set:light-dark(#6833a3,#c4a0ff) }
+.warmGroup { margin:8px 0; padding:6px 0; border-block:1px solid var(--line); }
+.warmGroup summary { color:var(--muted); font-weight:600; padding:10px 0; cursor:pointer; }
+#todayList .setacts .warmOffer { width:100%; display:grid; gap:4px; padding:10px; height:auto; white-space:normal; }
+.warmOffer b { color:var(--accent-text); }
+.warmOffer span { color:var(--muted); font-size:.86rem; }
+#rampForm { display:grid; gap:14px; margin-top:12px; }
