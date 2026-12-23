@@ -439,12 +439,8 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 .wordmark path:last-child { fill: currentColor; }
 #rankChip { display:flex; align-items:center; gap:5px; margin-left:auto; padding:0 6px; color:var(--text); font-size:13px; }
 #rankChip svg { width:34px; height:34px; border-radius:50%; }
-#isaacFigure { flex:0 0 43%; max-width:142px; }
-#isaacFigure svg { display:block; width:100%; overflow:hidden; border-radius:16px; }
-.isaacControls,.isaacModes { display:flex; align-items:end; gap:8px; margin:12px 0; }
-.isaacControls label { flex:1; min-width:0; color:var(--muted); font-size:13px; }
-.isaacControls select,#isaacMuscle { width:100%; min-width:0; display:block; }
-.isaacControls button { flex:none; }
+.isaacModes { display:flex; align-items:end; gap:8px; margin:12px 0; }
+#isaacMuscle { width:100%; min-width:0; display:block; }
 .isaacModes button { flex:1; background:var(--raise); color:var(--text); padding:8px; font-size:14px; }
 .isaacModes button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
 #isaacBodies { display:flex; background:radial-gradient(ellipse,#363a45,#11151b); padding:10px 0; border-radius:16px; justify-content:center; }
@@ -460,15 +456,14 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @media (max-width:374px) { #rankChip span { display:none; } }
 #rankChip { background:var(--raise); padding:0 8px; }
 #mapJump { width:100%; color:var(--text); }
-.isaacControls select,#isaacMuscle { height:48px; padding-block:0; }
+#isaacMuscle { height:48px; padding-block:0; }
 #isaacDetail { font-size:14px; }
 #isaacMap { scroll-margin-top:12px; }
 #isaacMap summary { cursor:pointer; padding:10px 0; }
 #woArt svg { height:100%; width:100%; display:block; }
 #woArt { right:-8%; }
 #woArt .zone { mix-blend-mode:hard-light; opacity:.87; }
-#isaacFigure svg { background:#101115; }
-.isaacControls select,#isaacMuscle {
+#isaacMuscle {
   appearance:none; padding-right:30px; line-height:1.35;
   background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%),linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%; background-repeat:no-repeat; background-size:5px 5px;
@@ -536,3 +531,32 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 .habitMilestone span {display:flex;gap:4px;flex:1}
 .habitMilestone i {flex:1;height:6px;border-radius:4px;background:var(--track)}
 .habitMilestone .earned {background:var(--accent)}
+
+/* The figure shares the profile surface in both themes. */
+.suitStage {position:relative;flex:0 0 47%;max-width:164px}
+#isaacFigure {isolation:isolate;position:relative;--halo:transparent;--rim:var(--halo)}
+#isaacFigure[data-rank="1"] {--halo:#dc8844}
+#isaacFigure[data-rank="2"] {--halo:#a3b4ce}
+#isaacFigure[data-rank="3"] {--halo:#ffb320}
+#isaacFigure[data-rank="4"] {--halo:#69d5f8}
+#isaacFigure[data-rank="5"] {--halo:#248aff}
+#isaacFigure[data-rank="6"] {--halo:#ae49ff}
+#isaacFigure[data-rank="7"] {--halo:#ed173e}
+#isaacFigure[data-rank="8"] {--halo:#ffc227;--rim:#bbed31}
+#isaacFigure:before,#isaacFigure:after {content:"";position:absolute;z-index:-1;pointer-events:none}
+#isaacFigure:before {inset:0 -10%;background:radial-gradient(ellipse,var(--halo),transparent 69%),radial-gradient(ellipse at 50% 70%,var(--rim),transparent 52%);opacity:.28}
+#isaacFigure:after {bottom:0;left:8%;width:84%;height:5%;background:radial-gradient(ellipse,#0006,transparent 70%)}
+#isaacFigure svg {display:block;width:100%;height:auto;aspect-ratio:1/2;overflow:hidden}
+#isaacSide {width:44px;height:44px;display:grid;place-items:center;position:absolute;right:-10px;top:-10px;padding:0;background:transparent;color:var(--text);border-radius:50%}
+#isaacStyle {display:flex;align-items:center;width:100%;gap:10px;margin:14px 0;background:var(--raise);color:var(--text);font-size:14px;flex-wrap:wrap}
+#isaacStyle strong {margin-left:auto}
+#isaacStyle span:last-child {font-size:22px}
+#suitChoices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+#suitChoices button {display:grid;justify-items:center;gap:4px;padding:10px 0;background:var(--raise);color:var(--text);font-size:14px;border:2px solid transparent}
+#suitChoices button:first-child {grid-column:1/-1}
+#suitChoices button[aria-pressed=true] {border-color:var(--accent)}
+#suitChoices svg {width:48px;height:48px;border-radius:50%;overflow:hidden}
+#suitChoices small {font-weight:400}
+#suitChoices button:disabled {opacity:.68}
+#suitClose {min-width:44px}
+#isaacFigure.rear:after {bottom:1.6%}

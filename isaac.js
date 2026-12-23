@@ -1,3 +1,4 @@
+import {outline} from './silhouettes.js';
 // Display state only. The existing XP ledger and saved exercises stay unchanged.
 export const ranks = [[1,'Rookie'],[10,'Bronze'],[20,'Silver'],[30,'Gold'],[40,'Platinum'],
   [50,'Diamond'],[60,'Elite'],[75,'Master'],[100,'Legend']];
@@ -13,9 +14,10 @@ function portrait(i, rear=false, helmet=false) {
     box = helmet ? (rear ? [1140,144,465,530] : [600,144,465,530]) : [183,27,370,768];
     if (!rear && !helmet) { file = 6; box = [273,108,360,890]; }
   }
-  const mask = file===6 ? '<defs><clipPath id="legendCut"><path d="M383 114H531V220L580 257L596 480L580 548L598 576V995H305L316 862L311 680L330 573L358 493L334 420L330 560H278L278 355L300 257L383 210Z"/></clipPath></defs>' : '';
+  const [path,transform] = outline(i,rear);
+  const mask = helmet ? '' : `<defs><clipPath id="suitCut"><path d="${path}" transform="${transform}"/></clipPath></defs>`;
   const size = file===6 ? 'width="1254" height="1254"' : 'width="1672" height="941"';
-  return `<svg class="isaacPortrait" viewBox="${box.join(' ')}" aria-hidden="true">${mask}<image ${file===6?'clip-path="url(#legendCut)"':''} href="media/ranks-${file}.webp" ${size}/></svg>`;
+  return `<svg class="isaacPortrait" viewBox="${box.join(' ')}" aria-hidden="true">${mask}<image ${!helmet?'clip-path="url(#suitCut)"':''} href="media/ranks-${file}.webp" ${size}/></svg>`;
 }
 
 // Seven local calendar dates. Historical sessions with no reliable timestamp
@@ -58,7 +60,15 @@ export function setupIsaac({$,show,render}) {
   for (const [k,[name]] of Object.entries(BODY)) select.add(new Option(name,k));
   select.onchange=()=>{ selected=select.value; paint(); };
   $('isaacSide').onclick=()=>{rear=!rear;render()};
-  $('isaacStyle').onchange=e=>{put('style',e.target.value);render()};
+  $('isaacStyle').onclick=()=>$('suitPicker').showModal();
+  $('suitClose').onclick=()=>$('suitPicker').close();
+  $('suitChoices').onclick=e=>{
+    const button=e.target.closest('button[data-suit]');
+    if(!button||button.disabled)return;
+    put('style',button.dataset.suit);
+    $('suitPicker').close();
+    render();
+  };
   $('isaacMap').onclick=e=>{
     const key=e.target.dataset.zone, value=e.target.dataset.mode;
     if (key) selected=key;
@@ -98,17 +108,19 @@ export function setupIsaac({$,show,render}) {
     if (!$('athlete').hidden){
       $('isaacFigure').innerHTML=portrait(equipped,rear);
       $('isaacFigure').setAttribute('aria-label',`Isaac · ${rank} · ${rear?'rear':'front'}`);
-      $('isaacSide').textContent=rear?'Show front':'Show back';
-      const menu=$('isaacStyle');
-      if(menu.options.length!==ranks.length+1||menu.dataset.peak!==String(peak)){
-        menu.dataset.peak=peak;
-        menu.replaceChildren(new Option('Auto · '+ranks[peak][1],'auto'));
-        ranks.forEach(([min,label],i)=>{
-          const o=new Option(label+(i>peak?' · Lv '+min:''),String(i));
-          o.disabled=i>peak;menu.add(o);
-        });
+      $('isaacSide').setAttribute('aria-label',rear?'Show front':'Show back');
+      const picked=choice===String(equipped)?choice:'auto';
+      $('isaacFigure').dataset.rank=equipped;
+      $('isaacFigure').classList.toggle('rear',rear);
+      $('suitLabel').textContent=(picked==='auto'?'Auto · ':'')+rank;
+      const picker=$('suitChoices');
+      const key=peak+'/'+picked;
+      if(picker.dataset.key!==key){
+        picker.dataset.key=key;
+        picker.innerHTML=`<button data-suit="auto" aria-pressed="${picked==='auto'}">Auto · Highest unlocked</button>`+
+          ranks.map(([level,name],i)=>`<button data-suit="${i}" aria-pressed="${picked===String(i)}" ${i>peak?'disabled':''}>
+          ${portrait(i,false,true)}<b>${name}</b><small>${i>peak?'Lv '+level:'Unlocked'}</small></button>`).join('');
       }
-      menu.value=choice===String(equipped)?choice:'auto';
     }
     if (!$('isaacMap').hidden || !$('mapJump').hidden){
       stats=loadByMuscle(days,dates,lookup);

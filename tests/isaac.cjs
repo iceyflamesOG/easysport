@@ -17,7 +17,7 @@ run(async browser=>{
  await p.click('#isaacMap [data-mode=training]');
  ok('training changes the legend',(await p.textContent('#isaacLegend')).includes('Supporting'));
  await p.click('#rankChip');
- ok('unearned armor stays locked',await p.locator('#isaacStyle option[value="8"]').evaluate(o=>o.disabled));
+ ok('unearned armor stays locked',await p.locator('#suitChoices [data-suit="8"]').evaluate(o=>o.disabled));
  await p.click('#isaacSide');
  ok('rear portrait',/rear/.test(await p.getAttribute('#isaacFigure','aria-label')));
  await c.close();
@@ -25,8 +25,8 @@ run(async browser=>{
  await q.click('#mapJump');
  ok('empty history is neutral',(await q.textContent('#isaacDetail')).startsWith('No logged'));
  await q.click('#rankChip');
- await q.selectOption('#isaacStyle','3');await q.reload();await q.waitForSelector('body.ready');
- ok('cosmetics persist independently of current rank',await q.inputValue('#isaacStyle')==='3'&&await q.textContent('#athRank')==='Rookie');
+ await q.click("#isaacStyle");await q.click('[data-suit="3"]');await q.reload();await q.waitForSelector('body.ready');
+ ok('cosmetics persist independently of current rank',await q.textContent("#suitLabel")==="Gold"&&await q.textContent('#athRank')==='Rookie');
  ok('no errors',!c.errors.length&&!max.errors.length);
  await max.close();server.close();
 });

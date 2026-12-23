@@ -164,9 +164,10 @@
 <section id="athlete" data-tab="athlete">
   <div class="row spread">
     <div style="min-width:0;flex:1"><h2 id="athName" style="margin:0 0 4px;overflow-wrap:anywhere"></h2><div id="athRank" class="rank"></div><div id="athLevel" class="stat"></div><div id="athBar" style="margin-top:12px"></div></div>
-    <div id="isaacFigure" role="img"></div>
+    <div class="suitStage"><div id="isaacFigure" role="img"></div>
+      <button id="isaacSide" type="button" aria-label="Show back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7C-2 9 0 18 13 17M16 7C25 9 24 15 18 16M10 14l3 3-3 3M5 5l3 2-2 3"/></svg></button></div>
   </div>
-  <div class="isaacControls"><label>Isaac armor<select id="isaacStyle"></select></label><button id="isaacSide" class="ghost" type="button">Show back</button></div>
+  <button type="button" id="isaacStyle" aria-haspopup="dialog"><span>Isaac armor</span><strong id="suitLabel"></strong><span aria-hidden="true">›</span></button>
 
   <div class="row" style="margin-top:16px">
     <button type="button" class="ghost btn-block" data-go="settings"><i data-icon="settings"></i>Settings</button>
@@ -520,6 +521,7 @@
   <div id="undo" class="undo" role="status"></div>
   <div id="rest" role="timer" aria-live="off" hidden><span id="restText"></span><span><button type="button" data-r="30">+30 s</button><button type="button" data-r="0">Skip</button></span></div>
 </div>
+<dialog id="suitPicker" aria-labelledby="suitHeading"><div class="row spread"><h2 id="suitHeading">Isaac armor</h2><button class="ghost" id="suitClose" aria-label="Close">✕</button></div><div id="suitChoices"></div></dialog>
 <dialog id="habitDialog" aria-labelledby="habitTitle"></dialog>
 <dialog id="sheet"><div id="sheetBody"></div></dialog>
 
