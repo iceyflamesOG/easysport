@@ -1,0 +1,21 @@
+const {serve,profile,idb,day,ok,run}=require('./helper.cjs');
+const {seeds,ent,S}=require('./seeds.cjs');
+run(async browser=>{
+  const server=await serve(),seed=seeds.planned();
+  seed.days[day(-1)].ex=[ent('Bench press',S(6,70,12))];
+  const c=await profile(browser,server.url,{seed}),p=await c.go();
+  await p.click('#woTip [data-tip=other]');
+  const picks=p.locator('#sheet [data-s=go]:has(.coachPick)');
+  ok('suggests a different split',await picks.count()===1 && (await picks.textContent()).includes('Pull day'));
+  await p.click('#sheet [data-s=close]');
+  await p.click('#woTitle button');
+  const first=await p.locator('#sheet [data-s=ex]').first().textContent();
+  ok('progression preview',first.includes('4 × 8 @ 72.5 kg') && first.includes('+2.5 kg'),first);
+  ok('new exercise fallback',(await p.textContent('#sheet')).includes('no previous log'));
+  await p.click('#sheet [data-s=begin]');
+  await p.waitForTimeout(500);
+  const x=(await idb(p)).days[day()].ex[0];
+  ok('start matches preview',x.s.length===4 && x.s.every(q=>q.w===72.5 && q.r===8),x);
+  ok('no errors',!c.errors.length,c.errors);
+  await c.close();server.close();
+});

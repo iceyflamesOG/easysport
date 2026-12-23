@@ -794,3 +794,5 @@ section.fold {border-radius:18px}
   .tabs [aria-current],button[aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px}
   .chart polyline,.chart circle {stroke:CanvasText}
 }
+
+#sheet .coachPick { color: var(--accent-text); font-size: .88rem; font-weight: 700; }
