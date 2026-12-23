@@ -2,18 +2,18 @@
 // tools/release.cjs writes the block below; a file whose content doesn't match its hash stops the install, so
 // two releases can never be mixed. A new release waits until the app asks for it (between workouts) or is closed.
 // BEGIN RELEASE
-const VERSION = '63e065db02a24c14';
+const VERSION = '5af93ed47edfc982';
 const FILES = {
   "anatomy.js": "0b6698676bb89ea7",
-  "app.css": "2d963cb76c2c260c",
-  "app.js": "1636fe39b693445f",
+  "app.css": "c4633673e6417824",
+  "app.js": "bd2be769e1da4c2b",
   "exercises.js": "0805805173dec64d",
   "health.js": "0fcef778eb4f1f47",
   "icon.png": "f6d21895153ab0d5",
-  "index.html": "e1838d0b8e95fe09",
+  "index.html": "400629b9d247cf08",
   "isaac.js": "45bca0b9dc1fcf52",
   "lib.js": "f729d73f18f30431",
-  "library.js": "caaa73141492bfe3",
+  "library.js": "24d7d8bb0b65c8e3",
   "manifest.json": "13447e6315d9ed29",
   "media.js": "2104ae83a665e42a",
   "media/body-back.webp": "88219ca9945fddb3",
@@ -43,6 +43,7 @@ const FILES = {
   "media/seated-knee-extension-front.webp": "9f20febdcc4269f3",
   "media/seated-knee-extension-side.webp": "67f1dd076d204fae",
   "media/touch.png": "a8f185ae8fb9a693",
+  "motion.js": "5b9b338ff3b1774b",
   "onboarding.js": "b0b0a26e44e2d2a0",
   "plan.js": "5f196e4069da92b6",
   "store.js": "f1d26b586888c228"

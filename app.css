@@ -473,3 +473,37 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
   background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%),linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%; background-repeat:no-repeat; background-size:5px 5px;
 }
+
+/* Training dashboard */
+.pagehead[data-tab=today] {display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px}
+.pagehead[data-tab=today] h1 {font-size:36px;font-weight:800;letter-spacing:-.05em}
+.pagehead[data-tab=today] p {grid-column:1/-1}
+#dashLibrary {border:1px solid var(--line);border-radius:24px;padding:0 16px;font-size:14px}
+#woCard {border-radius:24px;background:radial-gradient(ellipse at 87% 24%,#b5e55328,transparent 52%),linear-gradient(125deg,var(--card) 50%,#84975c1a);border:1px solid var(--line)}
+#woCard.art:before {content:'';position:absolute;inset:0 0 32% 53%;background:repeating-linear-gradient(110deg,transparent 0 25px,#b6d68515 26px 34px);z-index:-2}
+#woLabel {color:var(--accent-text);font-size:11px;letter-spacing:.14em;font-weight:800}
+#woTitle {font-size:clamp(26px,8.3vw,40px);letter-spacing:-.045em;font-weight:800;margin:10px 0}
+#woCard #woArt {right:-5%;width:55%}
+#woBtn {border-radius:15px}
+#weekCard {border-radius:20px;gap:14px}
+#weekCard .gline>span {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+#weekStrip {width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px;color:var(--muted);text-align:center}
+#weekStrip b {margin:6px auto 0;display:grid;place-items:center;border-radius:50%;height:32px;width:32px;background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text);font-size:14px}
+#weekStrip .trained b {color:var(--on-accent);background:var(--accent)}
+#weekStrip [aria-current] b {outline:1px solid var(--accent-text);outline-offset:2px}
+#weekStats {font-size:14px;color:var(--muted);white-space:pre-wrap}
+#weekCard .bar {height:4px}
+#goalCards .target {border-radius:20px;--meter:var(--accent-text)}
+#goalCards .target:first-child {--meter:#48b2ed}
+#goalCards .gline {grid-template-columns:1fr auto;gap:3px}
+#goalCards .ic,#goalCards .bar {display:none}
+#goalCards .gpct {display:grid;place-items:center;align-self:center;position:relative;min-width:48px;height:48px;font-size:12px;color:var(--text)}
+#goalCards .gpct:before {content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--meter) var(--arc),var(--line) 0);mask:radial-gradient(closest-side,transparent 79%,black 82%)}
+#goalCards .target>button:last-child {color:var(--text);border:1px solid var(--line);background:color-mix(in srgb,var(--meter) 13%,var(--card));border-radius:12px}
+#mapJump {border-radius:18px;border-left:3px solid var(--accent)}
+@media(max-width:370px){#goalCards .gline {grid-template-columns:1fr;justify-items:center;text-align:center}#goalCards .gpct {grid-row:1}}
+.stage.motion {background:radial-gradient(ellipse,#303640,#0d1015 75%)}
+.motion svg {height:100%;width:100%}
+.motion+.vctl .play {width:74px;border-radius:16px;padding:0 8px}
+.motion+.vctl input {min-width:0}
+.motion+.vctl .sub {text-align:center;font-size:13px;margin:6px 0}

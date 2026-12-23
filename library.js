@@ -1,3 +1,5 @@
+import {animated,mountMotion} from './motion.js';
+const hasMotion=x=>animated(x.id)||Object.hasOwn(MEDIA,x.id);
 // The exercise library: search, filters, muscle map, and the demonstration, technique and muscles of one exercise.
 // app.js hands over what it owns (data, helpers); the workout log itself is only changed through ctx.add.
 const FAV = 'easysport-favourites', RECENT = 'easysport-recent-exercises', STATE = 'easysport-library'; // on this device only, outside data and backups
@@ -11,7 +13,7 @@ const names = L => { const n = L.map((m, i) => i ? BODY[m][0].toLowerCase() : BO
 
 export function setupLibrary(ctx) {
   const { $, esc, icon, data, cap, plural, exTag, myName, logged, ownList, toast, save, render, show, go } = ctx;
-  const S = Object.assign({ q: '', area: '', muscle: '', eq: '', fav: false, gym: false, list: false, y: 0 }, (() => { try { return JSON.parse(sessionStorage.getItem(STATE)); } catch { return null; } })());
+  const S = Object.assign({ q: '', area: '', muscle: '', eq: '', motion:false, fav: false, gym: false, list: false, y: 0 }, (() => { try { return JSON.parse(sessionStorage.getItem(STATE)); } catch { return null; } })());
   let pick = null, xtab = 'tech', shown = null; // pick: {label, fn} while an exercise is being chosen for something
   const keep = () => sessionStorage.setItem(STATE, JSON.stringify(S));
 
@@ -68,9 +70,9 @@ export function setupLibrary(ctx) {
     if (f.area && !x.primary.some(m => AREAS[f.area].includes(m))) return false;
     if (f.muscle && !x.primary.includes(f.muscle) && !x.supporting.includes(f.muscle)) return false;
     if (f.eq === 'none' ? needs(x).length || x.eq !== 'bodyweight' : f.eq && x.eq !== f.eq) return false;
-    return (!f.fav || isFav(x)) && (!f.gym || have(x));
+    return (!f.motion || hasMotion(x)) && (!f.fav || isFav(x)) && (!f.gym || have(x));
   };
-  const filtered = () => !!(S.q || S.area || S.muscle || S.eq || S.fav || S.gym);
+  const filtered = () => !!(S.q || S.area || S.muscle || S.eq || S.motion || S.fav || S.gym);
   const row = x => `<div class="card exrow" style="padding-left:0"><button type="button" data-open="${esc(x.k)}">${thumb(x)}<span style="min-width:0"><b>${esc(x.name)}</b><span class="sub">${esc([eqText(x), x.primary.length ? names(x.primary) : x.m && cap(x.m)].filter(Boolean).join(' · '))}</span></span></button>
     <button type="button" class="iconbtn plain" data-fav="${esc(x.k)}" aria-pressed="${isFav(x)}" aria-label="Favourite: ${esc(x.name)}">${icon('bookmark', 22)}</button></div>`;
   const chip = (f, v, on, t) => `<button type="button" class="chip" data-f="${f}" data-v="${v}" aria-pressed="${on}">${t}</button>`;
@@ -81,7 +83,7 @@ export function setupLibrary(ctx) {
     const left = [$('lbArea').scrollLeft, $('lbEq').scrollLeft];
     if (document.activeElement !== $('lbQ')) $('lbQ').value = S.q;
     $('lbArea').innerHTML = chip('area', '', !S.area, 'All') + ['legs', 'chest', 'back', 'shoulders', 'arms', 'core'].map(a => chip('area', a, S.area === a, cap(a))).join('');
-    $('lbEq').innerHTML = chip('fav', 1, S.fav, 'Favourites') + chip('gym', 1, S.gym, 'At my gym') + EQ.map(([v, t]) => chip('eq', v, S.eq === v, t)).join('');
+    $('lbEq').innerHTML = chip('motion',1,!!S.motion,`Animated · ${CATALOG.filter(hasMotion).length}`) + chip('fav', 1, S.fav, 'Favourites') + chip('gym', 1, S.gym, 'At my gym') + EQ.map(([v, t]) => chip('eq', v, S.eq === v, t)).join('');
     [$('lbArea').scrollLeft, $('lbEq').scrollLeft] = left;
     const roles = S.muscle ? { [S.muscle]: 1 } : S.area ? Object.fromEntries(AREAS[S.area].map(m => [m, 1])) : {};
     if (!$('lbBody').firstChild) $('lbBody').innerHTML = ['front', 'back'].map(s => `<figure>${body(s, {}, { tap: true })}<figcaption>${cap(s)}</figcaption></figure>`).join('');
@@ -95,7 +97,7 @@ export function setupLibrary(ctx) {
     let html;
     if (!hit.length) {
       // which single filter is in the way
-      const tries = [['gym', 'At my gym', S.gym], ['fav', 'Favourites', S.fav], ['eq', S.eq && EQ.find(e => e[0] === S.eq)[1], S.eq], ['muscle', S.muscle && BODY[S.muscle][0], S.muscle], ['area', cap(S.area || ' '), S.area]]
+      const tries = [['motion','Animated',S.motion], ['gym', 'At my gym', S.gym], ['fav', 'Favourites', S.fav], ['eq', S.eq && EQ.find(e => e[0] === S.eq)[1], S.eq], ['muscle', S.muscle && BODY[S.muscle][0], S.muscle], ['area', cap(S.area || ' '), S.area]]
         .filter(([f, , on]) => on && L.some(x => passes(x, { [f]: f === 'gym' || f === 'fav' ? false : '' })));
       html = `<section><h2>No match</h2><p class="sub">${S.fav && !favs().length ? 'Tap the bookmark beside an exercise to keep it here.' : S.q ? `Nothing matches “${esc(S.q)}” with these filters.` : 'No exercise fits all of these filters together.'}</p>
         <div class="chips" style="margin-top:12px">${tries.map(([f, t]) => `<button type="button" class="chip" data-drop="${f}">Without “${esc(t)}”</button>`).join('')}<button type="button" class="chip" data-drop="all">Clear filters</button></div></section>`;
@@ -109,10 +111,10 @@ export function setupLibrary(ctx) {
     $('lbOut').innerHTML = html;
   }
   const change = (f, v) => { S[f] = v; keep(); list(); };
-  const clear = () => { Object.assign(S, { q: '', area: '', muscle: '', eq: '', fav: false, gym: false }); $('lbQ').value = ''; keep(); list(); };
+  const clear = () => { Object.assign(S, { q: '', area: '', muscle: '', eq: '', motion:false, fav: false, gym: false }); $('lbQ').value = ''; keep(); list(); };
   function setFilter(f, v) {
     if (f === 'gym' && !S.gym && !gym()) return gymSheet(() => change('gym', true));
-    if (f === 'fav' || f === 'gym') change(f, !S[f]);
+    if (f === 'motion' || f === 'fav' || f === 'gym') change(f, !S[f]);
     else if (f === 'area') { S.muscle = ''; change('area', S.area === v ? '' : v); }
     else if (f === 'muscle') { S.area = ''; change('muscle', S.muscle === v ? '' : v); }
     else change(f, S[f] === v ? '' : v);
@@ -156,12 +158,13 @@ export function setupLibrary(ctx) {
       return '';
     } catch { return 'Could not download it. Check your connection and try again.'; }
   }
-  let vid = null, seen = null, raf = 0;
+  let dispose, vid = null, seen = null, raf = 0;
   const clock = s => `0:${String(Math.floor(s)).padStart(2, '0')}`;
-  function stop() { cancelAnimationFrame(raf); seen?.disconnect(); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); vid = null; } }
+  function stop() { dispose?.(); dispose=null; cancelAnimationFrame(raf); seen?.disconnect(); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); vid = null; } }
   function viewer(x) {
     stop();
     const V = MEDIA[x.id]?.views;
+    if (animated(x.id)) { dispose=mountMotion($('exView'),x); return; }
     if (!V) {
       $('exView').innerHTML = x.primary.length ? `<div class="stage map">${both(x)}</div>` : `<div class="stage map"><p class="sub" style="padding:0 40px;text-align:center">${esc(x.name)} is your own exercise. Set its muscle group under History, Your labels, to see it on the map.</p></div>`;
       return;
@@ -233,7 +236,7 @@ export function setupLibrary(ctx) {
         ${V ? `<section><p id="keepText" class="sub">The demonstration plays when you tap Play (${(V.reduce((a, v) => a + v.bytes, 0) / 1e6).toFixed(1)} MB).</p><button type="button" class="ghost btn-block" data-x="keep" style="margin-top:8px">Keep for offline</button></section>` : ''}
         ${x.cat ? `<section><details class="src"><summary class="sub" style="min-height:44px;padding:11px 0;cursor:pointer">About this guide</summary><p class="sub">Written from common coaching knowledge. A qualified coach has not reviewed it yet. Stop if something hurts.</p>${src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('<br>')}</details></section>` : ''}`;
       if (V) Promise.all(V.map(kept)).then(a => { const b = $('xp-tech').querySelector('[data-x=keep]'); if (b && a.every(Boolean)) { b.textContent = 'Kept for offline. Remove'; b.dataset.x = 'drop'; } });
-      $('xp-mus').innerHTML = `<section>${x.primary.length ? `${V ? both(x) : ''}<ul style="margin-top:${V ? 16 : 0}px">${[...x.primary.map(m => [m, 1]), ...x.supporting.map(m => [m, 2])].map(([m, r]) => `<li><span class="row"><i class="dotm${r === 2 ? ' s' : ''}"></i><b>${BODY[m][0]}</b></span><span class="sub">${r === 1 ? 'Main' : 'Supporting'}</span></li>`).join('')}</ul>
+      $('xp-mus').innerHTML = `<section>${x.primary.length ? `${hasMotion(x) ? both(x) : ''}<ul style="margin-top:${hasMotion(x) ? 16 : 0}px">${[...x.primary.map(m => [m, 1]), ...x.supporting.map(m => [m, 2])].map(([m, r]) => `<li><span class="row"><i class="dotm${r === 2 ? ' s' : ''}"></i><b>${BODY[m][0]}</b></span><span class="sub">${r === 1 ? 'Main' : 'Supporting'}</span></li>`).join('')}</ul>
         <p class="sub" style="margin-top:12px">What usually works in this exercise. It isn't a measurement of you.${x.m ? ` In your weekly sets it counts once, as ${esc(x.m)}.` : ''}</p>` : '<p class="sub">Set a muscle group under History, Your labels.</p>'}</section>`;
     }
     const busy = pick ? `Use for ${pick.short}` : ctx.inToday(k) ? 'Open in workout' : 'Add to workout';

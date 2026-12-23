@@ -24,7 +24,7 @@
 <div id="editBar" class="editbar" role="status" hidden><span id="editText"></span><button id="editDone" type="button">Done</button></div>
 
 <main>
-<div class="pagehead" data-tab="today"><h1>Today</h1><p><span id="hello"></span><span id="todayDate"></span></p></div>
+<div class="pagehead" data-tab="today"><h1>Today</h1><button id="dashLibrary" type="button" class="ghost">Library ↗︎</button><p><span id="hello"></span><span id="todayDate"></span></p></div>
 <section id="woCard" class="hero" data-tab="today" aria-labelledby="woTitle">
   <div id="woArt" aria-hidden="true" hidden></div>
   <div class="herotext">
@@ -41,6 +41,10 @@
 </section>
 <div data-tab="today"><div id="bakTip" class="tip" style="margin:0 0 12px" hidden><span id="bakText"></span><div class="row"><button type="button" class="btn-sm" data-bak="go">Export backup</button><button type="button" class="btn-sm ghost" data-bak="later">Later</button></div></div></div>
 
+<button id="weekCard" type="button" class="card weekbtn" data-tab="today">
+  <span class="gline"><i data-icon="calendar" data-size="26"></i><span><b>This week</b><span id="wkText" class="gof"></span></span><i data-icon="chevR" class="chev"></i></span>
+  <span id="weekStrip"></span><span id="weekStats"></span><span class="bar"><i id="wkFill"></i></span>
+</button>
 <!-- each card opens its screen; the quick-add button sits beside that button, not inside it -->
 <h2 class="sect c2" data-tab="today">Daily goals</h2>
 <div id="goalCards" class="targets" data-tab="today">
@@ -59,11 +63,8 @@
     <button id="tileP20" type="button" aria-label="Add 20 g of protein">+20 g</button>
   </div>
 </div>
+<h2 class="sect" data-tab="today">Training insights</h2>
 <button id="mapJump" type="button" class="card" data-tab="today"><span>Muscle map</span><span id="mapSummary"></span><span aria-hidden="true">›</span></button>
-<button id="weekCard" type="button" class="card weekbtn" data-tab="today">
-  <span class="gline"><i data-icon="calendar" data-size="26"></i><span><b>This week</b><span id="wkText" class="gof"></span></span><i data-icon="chevR" class="chev"></i></span>
-  <span class="bar"><i id="wkFill"></i></span>
-</button>
 <div data-tab="today"><button id="recBtn" type="button" class="slim" data-go="recovery"></button></div>
 <div class="duo" data-tab="today">
   <button id="tileStreak" type="button" class="tile" data-show2="history"></button>

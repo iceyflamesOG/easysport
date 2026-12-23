@@ -620,7 +620,7 @@ function timeMachine(prs, st) {
     Object.values(lifts).sort((a, b) => b.s - a.s).slice(0, 5).map(l => row(esc(l.name), l.then, l.now, ' kg')).join('');
 }
 // 0 % when there is no goal, never past 100 % on the bar; the numbers beside it stay the real ones
-const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
+const goalBar = (id, v, goal) => { const p = goal > 0 ? v / goal : 0; $(id+'Pct').style.setProperty('--arc', Math.min(1,Math.max(0,p))*360+'deg'); $(id + 'Fill').style.width = `${Math.min(1, Math.max(0, p)) * 100}%`; $(id + 'Pct').textContent = `${Math.round(p * 100)}%`; };
 const tracksProt = () => data.prot !== 'off';
 let heroEx = [], heroDo = () => {}; // what the workout card shows and what its button does
 // minutes: about 40 s a set (timed sets their own length), the rest you set, and a minute to change over; to the nearest five
@@ -707,6 +707,9 @@ function render() {
   const wk = wkDays.map(workedOut), wc = wk.filter(Boolean).length, wg = weekGoalOf(mon), ws = weekStreak(st.weeks), wa = waterStreak();
   const wkEx = sofar.flatMap(d => data.days[d]?.ex ?? []);
   const wkSets = wkEx.reduce((s, e) => s + Math.min(e.done || 0, e.sets), 0), wkRecs = wkEx.filter(e => prs.has(e) && !prs.firsts.has(e)).length;
+  $('weekStrip').innerHTML = wkDays.map((d,i)=>`<span class="${wk[i]?'trained':''}" ${d===mapDate?'aria-current="date"':''}>${'MTWTFSS'[i]}<b>${wk[i]?'✓':Number(d.slice(-2))}</b></span>`).join('');
+  $('weekStats').textContent = [plural(wkSets,'set'),plural(wkRecs,'record'),plural(ws,'week')+' streak'].join('   ·   ');
+  $('weekCard').setAttribute('aria-description', $('weekStats').textContent+' · '+wkDays.filter((_,i)=>wk[i]).join(', '));
   $('wkFill').style.width = `${Math.min(1, wc / wg) * 100}%`;
   $('wkText').textContent = `${wc} of ${wg} workouts`;
   $('weekCard').setAttribute('aria-label', `This week, ${wc} of ${wg} workouts. Open progress`);
@@ -1720,7 +1723,7 @@ function openExercise(k, tab = 'tech') {
   trail.push({ tab: at, y: scrollY, k: at === 'exercise' ? exOpen : null });
   exOpen = k; $('renameForm').hidden = true; lib.tab(tab); lib.stop(); render(); show('exercise');
 }
-$('libBtn').onclick = () => lib.open();
+$('dashLibrary').onclick = $('libBtn').onclick = () => lib.open();
 $('exBrowse').onclick = () => pickExercise('Pick an exercise', n => { closeSheet(); $('exName').value = n; $('exName').oninput(); });
 $('exSeg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { exMode = b.dataset.m; render(); } };
 
