@@ -706,7 +706,7 @@ function performanceTrends(dates, only) {
       const days = history.get(k) ?? [];
       if (days.length >= 6 && days.at(-1).d !== d) continue;
       for (const q of setsOf(e)) {
-        if (!q.d || q.x || !q.r) continue;
+        if (!q.d || q.x || q.type === 'B' || !q.r) continue;
         const last = days.at(-1), point = { d, w: q.w || 0, r: q.r };
         if (last?.d !== d) days.push(point);
         else if (point.w > last.w || (point.w === last.w && point.r > last.r)) days[days.length - 1] = point;
@@ -799,7 +799,7 @@ function weekReport(prs) {
 // Follow the same exercise as the set editor, including alternating supersets.
 $('restText').onclick = $('sessionNow').onclick = () => {
   const row = $('todayList').querySelector('[aria-current="step"]');
-  const target = row?.querySelector('.nextSet button') ?? row?.querySelector('input');
+  const target = row?.querySelector('.nextSet .dot') ?? row?.querySelector('input');
   target?.focus({preventScroll:true});
   (target ?? row)?.scrollIntoView({block:'center'});
 };
@@ -814,7 +814,7 @@ function sessionHeader(ex,done,total,equipped) {
   const kind = artFor([ex]);
   $('sessionArt').innerHTML = kind ? workoutArt(kind,[ex],lib.entry,equipped,'sessionCrop') : icon('dumbbell',36);
   $('sessionExercise').textContent = ex.name;
-  $('sessionStage').textContent = set?.x ? 'Drop set' : 'Set '+(next+1)+' of '+ex.sets;
+  $('sessionStage').textContent = set?.x ? 'Drop set' : set?.type ? setLabels[setCode(set)] : 'Set '+(next+1)+' of '+ex.sets;
   sessionTarget(ex,set);
   $('sessionSets').textContent = done+' of '+total+' sets done';
   $('sessionPct').textContent = Math.floor(done/total*100)+'%';
@@ -1173,8 +1173,9 @@ function render() {
     const k = e.name.toLowerCase(), p = last.get(k), diff = vs(e), tag = exTag(k), time = tag.kind === 'time', S = setsOf(e), P = p ? setsOf(p).filter(q => q.d) : [];
     const nxt = S.find(q => !q.d), plate = plateHtml(e.name, nxt ? nxt.w : e.kg), range = e.hi > e.lo ? `${e.lo}–${e.hi} ${time ? 's' : 'reps'}` : '';
     const setRow = (q, j, wu) => {
+      const code = wu ? 'W' : setCode(q);
       const at = `data-i="${i}" ${wu ? 'data-wu' : 'data-d'}="${j + 1}"`, nm = `${wu ? 'Warm-up' : 'Set'} ${j + 1}, ${esc(e.name)}`, z = wu ? null : P[j];
-      return `<div class="setrow${q.d ? ' on' : isCur && !wu && q === nxt ? ' nextSet' : ''}"><span class="sub"${q.x ? ' title="Drop set"' : ''}>${wu ? 'W' : q.x ? 'D' : j + 1}</span><span class="sub tn">${q.d && q.e !== undefined ? effText(q.e) : z ? z.w ? `${z.w}×${z.r}` : z.r : '–'}</span>
+      return `<div class="setrow${q.d ? ' on' : isCur && !wu && q === nxt ? ' nextSet' : ''}"><button type="button" class="setType kind${code}" data-i="${i}" data-kind="${wu?'w':'s'}${j}" aria-label="Change set type, ${setLabels[code]} ${j+1}, ${esc(e.name)}">${code==='N'?j+1:code}</button><span class="sub tn">${q.d && q.e !== undefined ? effText(q.e) : z ? z.w ? `${z.w}×${z.r}` : z.r : '–'}</span>
         <input ${at} data-f="w" inputmode="decimal" value="${q.w || ''}" placeholder="—" aria-label="${nm}, kg"><input ${at} data-f="r" inputmode="numeric" value="${q.r}" aria-label="${nm}, ${time ? 'seconds' : 'reps'}">
         <button type="button" class="dot${q.d ? ' on' : ''}${!wu && pop === `${i}-${j + 1}` ? ' pop' : ''}" ${at} aria-label="${nm}" aria-pressed="${q.d}">${icon('check', 18)}</button></div>`;
     };
@@ -1183,9 +1184,9 @@ function render() {
     const sub = [p && `Last: ${fmt(p)}${diff > 0 ? ' ↑' : diff < 0 ? ' ↓' : ''}`, range && `Aim for ${range}`, e.ss && t.ex[i + 1] && `Superset with ${t.ex[i + 1].name}`, e.light && 'Lighter on purpose', data.prog?.[k]?.note, e.note].filter(Boolean);
     return li(`${sub.map(x => `<p class="sub">${esc(x)}</p>`).join('')}
      <div class="sets"><div class="setrow h"><span></span><span>Last</span><span>${tag.kind === 'w' ? 'kg' : '+ kg'}</span><span>${time ? 'Seconds' : 'Reps'}</span><span></span></div>
-     ${(e.wu ?? []).map((q, j) => setRow(q, j, true)).join('')}${S.map((q, j) => setRow(q, j)).join('')}</div>${effort(S, i, e.name)}
+     ${e.wu?.length ? `<details class="warmGroup" data-i="${i}" ${warmClosed.has(e)?'':'open'}><summary>Warm-up · ${e.wu.filter(q=>q.d).length}/${e.wu.length} · ${prog(k).warmRest??60}s rest</summary>${e.wu.map((q,j)=>setRow(q,j,true)).join('')}</details>` : ''}${S.map((q, j) => setRow(q, j)).join('')}</div>${effort(S, i, e.name)}
      <div class="setacts"><button type="button" data-i="${i}" data-act="add">+ Set</button>${S.length > 1 && !S.at(-1).d ? `<button type="button" data-i="${i}" data-act="less">− Set</button>` : ''}${S.at(-1).w > 0 ? `<button type="button" data-i="${i}" data-act="drop">+ Drop set</button>` : ''}
-     ${!e.wu && !done && S[0].w > 0 ? `<button type="button" data-i="${i}" data-act="warm">+ Warm-up</button>` : ''}</div>${feel}
+     ${setControls(e,i)}</div>${feel}
      ${plate ? `<p class="sub" style="margin-top:10px">${plate}</p>` : ''}
      <span class="acts"><button type="button" data-ex="${idx.get(k)}" aria-label="History of ${esc(e.name)}">${icon('chart', 18)}</button>
      <button type="button" data-edit="${i}" aria-label="Edit ${esc(e.name)}">${icon('pencil', 18)}</button>
@@ -1361,7 +1362,7 @@ $('exForm').onsubmit = e => {
     if (day(cur()).ex.includes(e)) {
       if (e.sets !== f.sets || e.reps !== f.reps || e.kg !== f.kg) {
         const was = setsOf(e);
-        e.s = Array.from({ length: f.sets }, (_, i) => ({ w: f.kg, r: f.reps, d: was[i]?.d ?? false }));
+        e.s = Array.from({ length: f.sets }, (_, i) => ({ ...was[i], w: f.kg, r: f.reps, d: was[i]?.d ?? false }));
         if (!(f.reps >= e.lo && f.reps <= e.hi)) e.lo = e.hi = f.reps;
         syncEntry(e);
       }
@@ -1409,12 +1410,12 @@ const lighter = (k, w, f) => { // down to a weight that exists; never 0
   const g = prog(k).grid, s = incOf(k);
   return !w ? w : g?.length ? g.findLast(x => x <= w * f + .01) ?? g[0] : r2(Math.floor(w * f / s + 1e-9) * s) || w;
 };
-const mainSets = e => e.s ? e.s.filter(q => !q.x).length : e.sets; // drop sets are extra: they never decide the next weight
-const tough = e => { const at = setsOf(e).filter(q => q.d && !q.x && q.w === e.kg), lo = e.lo ?? e.reps; return e.kg > 0 && at.filter(q => q.r < lo).length > at.length / 2; };
+const mainSets = e => e.s ? e.s.filter(q => !q.x && q.type !== 'B').length : e.sets; // drop sets are extra: they never decide the next weight
+const tough = e => { const at = setsOf(e).filter(q => q.d && !q.x && q.type !== 'B' && q.w === e.kg), lo = e.lo ?? e.reps; return e.kg > 0 && at.filter(q => q.r < lo).length > at.length / 2; };
 // e: the last entry, prior: the ones before it, newest first, want: {sets, lo, hi} set by a template.
 // Every set at the top of the range: one step up. Three tough sessions in a row: 10 % off. A Hard finish stays put.
 function judge(k, e, prior, want) {
-  const p = prog(k), kind = exTag(k).kind, at = setsOf(e).filter(q => q.d && !q.x && q.w === e.kg), least = Math.min(...at.map(q => q.r));
+  const p = prog(k), kind = exTag(k).kind, at = setsOf(e).filter(q => q.d && !q.x && q.type !== 'B' && q.w === e.kg), least = Math.min(...at.map(q => q.r));
   const lo = want?.lo ?? p.min ?? e.lo ?? e.reps, hi = Math.max(lo, want ? want.hi ?? lo : p.max ?? (p.min ? lo : e.hi ?? lo)), range = hi > lo;
   const full = at.length >= mainSets(e), hard = full && e.feel === 3, top = full && (least >= hi || e.feel === 1 && least >= (lo + hi) / 2);
   const base = { sets: want?.sets ?? p.sets ?? mainSets(e), lo, hi, kg: e.kg, reps: Math.min(hi, Math.max(lo, least + (range ? 1 : 0))), up: null, why: null };
@@ -1439,7 +1440,11 @@ const suggest = (name, want, after) => {
   const k = name.trim().toLowerCase(), found = [];
   for (const d of Object.keys(data.days).sort().reverse()) {
     if (d > cur()) continue; // a past day learns only from before it
-    for (const e of data.days[d].ex.slice().reverse()) if (lifted(e) && e.name.toLowerCase() === k) found.push({ d, e });
+    for (const e of data.days[d].ex.slice().reverse()) if (lifted(e) && e.name.toLowerCase() === k) {
+      if (!e.s?.some(q=>q.x || q.type==='B')) { found.push({d,e}); continue; }
+      const primary = e.s.filter(q=>!q.x && q.type!=='B');
+      if (primary.some(q=>q.d)) found.push({d,e:syncEntry({...e,s:primary})});
+    }
     if (found.filter(f => !f.e.light).length >= 3) break;
   }
   if (!found.length) return null;
@@ -1569,14 +1574,14 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 // every field is checked: a bad name crashes render(), and sets/reps/kg/done go into innerHTML unescaped
 const opt = (v, f) => v === undefined || f(v);
 const isText = n => v => typeof v === 'string' && v.length <= n;
-const isSet = q => isObj(q) && isNum(q.w) && isNum(q.r) && typeof q.d === 'boolean' && opt(q.x, v => v === true) && opt(q.e, isNum); // x: drop set, e: reps left in reserve
+const isSet = q => isObj(q) && isNum(q.w) && isNum(q.r) && typeof q.d === 'boolean' && opt(q.type, v=>v==='F'||v==='B') && opt(q.slot, n=>Number.isInteger(n)&&n>=0&&n<100) && opt(q.x, v => v === true) && opt(q.e, isNum); // x: drop set, e: reps left in reserve
 const isEntry = e => isObj(e) && typeof e.name === 'string' && isNum(e.sets) && isNum(e.reps) && isNum(e.kg) &&
   opt(e.done, isNum) && opt(e.feel, f => [1, 2, 3].includes(f)) && opt(e.lo, isNum) && opt(e.hi, isNum) && opt(e.note, isText(500)) &&
   opt(e.s, s => Array.isArray(s) && s.length > 0 && s.length <= 100 && s.every(isSet)) && opt(e.wu, s => Array.isArray(s) && s.length <= 100 && s.every(isSet)) &&
   ['ss', 'light', 'fix'].every(k => opt(e[k], v => typeof v === 'boolean'));
 const isFood = f => isObj(f) && isText(80)(f.n) && ['k', 'p', 'c', 'f'].every(k => isNum(f[k])) && opt(f.g, isNum) && opt(f.id, isText(60)) && opt(f.m, m => MEALS.includes(m));
 const isNums = keys => o => isObj(o) && Object.entries(o).every(([k, v]) => keys.includes(k) && isNum(v) && v > 0);
-const isProg = p => isObj(p) && ['sets', 'min', 'max', 'inc', 'rest'].every(k => optPos(p[k])) && opt(p.note, isText(200)) && opt(p.grid, g => Array.isArray(g) && g.every(isNum));
+const isProg = p => isObj(p) && opt(p.ramp,validRamp) && opt(p.warmRest,n=>Number.isInteger(n)&&n>=0&&n<=3600) && ['sets', 'min', 'max', 'inc', 'rest'].every(k => optPos(p[k])) && opt(p.note, isText(200)) && opt(p.grid, g => Array.isArray(g) && g.every(isNum));
 const posInt = n => Number.isInteger(n) && n > 0;
 const isWg = g =>Number.isInteger(g) && g >= 1 && g <= 7;
 const optPos = v => v === undefined || isNum(v) && v > 0; // optional field: missing, or a number above 0
@@ -1667,6 +1672,11 @@ const currentEx = t => {
   return group.filter(left).reduce((a, b) => (b.done || 0) < (a.done || 0) ? b : a);
 };
 $('logTpls').onclick = e => { const b = e.target.closest('[data-start]'); if (b) startTemplate(data.templates[b.dataset.start]); };
+$('todayList').addEventListener('toggle', e => {
+  if (!e.target.isConnected || !e.target.matches('.warmGroup')) return;
+  const x = rows[e.target.dataset.i];
+  if (x) e.target.open ? warmClosed.delete(x) : warmClosed.add(x);
+},true);
 $('todayList').onclick = e => {
   if (!e.target.isConnected || e.target.closest('#exForm')) return; // the edit form inside a row has its own handlers (its Warm-up tap has already redrawn)
   const t = day(cur()), ed = e.target.closest('button[data-edit]');
@@ -1693,8 +1703,12 @@ $('todayList').onclick = e => {
   const x = rows[b.dataset.i], i = t.ex.indexOf(x), was = x?.done;
   if (i < 0) return render(); // deleted in another tab
   let up = false;
+  if (b.dataset.kind) return chooseSet(x,i,b.dataset.kind[0]==='w',Number(b.dataset.kind.slice(1)));
   if (b.dataset.act && b.dataset.act !== 'del') return rowAct(b.dataset.act, t, i);
-  if (b.dataset.wu) { const q = x.wu[b.dataset.wu - 1]; q.d = !q.d; unlockSound(); }
+  if (b.dataset.wu) { const q = x.wu[b.dataset.wu - 1]; q.d = !q.d; unlockSound();
+    const seconds = prog(x.name.toLowerCase()).warmRest ?? 60;
+    if (cur() === today()) setRest(q.d && seconds ? Date.now()+seconds*1000 : 0);
+  }
   else if (b.dataset.d) {
     const k = +b.dataset.d, q = split(x).s[k - 1];
     up = q.d = !q.d; pop = up ? `${i}-${k}` : null;
@@ -2089,6 +2103,7 @@ const weights = t => [...new Set(t.split(/[;\s]+|,\s+|,(?=\d+(?:,|$))/).map(num)
 $('progForm').onsubmit = e => {
   e.preventDefault();
   const f = e.target.elements, p = {};
+  for (const key of ['ramp','warmRest']) if (prog(exOpen)[key] !== undefined) p[key] = prog(exOpen)[key];
   for (const k of ['min', 'max', 'sets', 'inc', 'rest']) { const v = num(f[k].value); if (v > 0) p[k] = ['inc'].includes(k) ? v : Math.round(v); }
   if (p.max && !p.min) p.min = Math.min(p.max, suggest(exOpen, null, true)?.lo ?? 8);
   if (p.max < p.min) p.max = p.min;
@@ -2100,16 +2115,102 @@ $('progForm').onsubmit = e => {
   toast('Targets saved');
 };
 
+const setLabels = { W: 'Warm-up', N: 'Normal', D: 'Drop set', F: 'Failure', B: 'Back-off' };
+const setCode = q => q.x ? 'D' : q.type === 'F' || q.type === 'B' ? q.type : 'N';
+const warmClosed = new WeakSet();
+function warmPlan(x) {
+  const k = x.name.toLowerCase(), w = setsOf(x)[0].w, custom = prog(k).ramp;
+  if (!w) return [];
+  if (!custom && exTag(k).eq === 'barbell') return warmup(w).filter(([v],i,L) => v < w && (!i || v > L[i-1][0]));
+  const steps = custom ?? [[40,10],[60,6],[80,3]];
+  return steps.map(([pct,r]) => [lighter(k,w,pct/100),r])
+    .filter(([v]) => v > 0 && v < w && (exTag(k).eq !== 'barbell' || v >= barKg()));
+}
+function setControls(x,i) {
+  const plan = !x.wu?.length && !x.done ? warmPlan(x) : [];
+  return `<button type="button" data-i="${i}" data-act="ramp">Set options</button>
+    ${plan.length ? `<button type="button" class="warmOffer" data-i="${i}" data-act="warm"><b>+ Warm-up</b><span>${plan.map(([w,r])=>w+' kg × '+r).join(' · ')}</span></button>` : ''}`;
+}
+function chooseSet(x,i,warm,j) {
+  split(x);
+  const source = warm ? x.wu : x.s, q = source[j], code = warm ? 'W' : setCode(q);
+  const last = !warm && source.length === 1;
+  const apply = b => {
+    const next = b.dataset.v;
+    closeSheet();
+    if (!day(cur()).ex.includes(x) || source[j] !== q || next === code) return;
+    if (warm && next !== 'remove' && x.s.length >= 100) return toast('Set limit reached');
+    if (next === 'W' && x.wu?.length >= 100) return toast('Warm-up limit reached');
+    if (warm || next === 'W') source.splice(j,1);
+    if (next === 'W') {
+      q.slot = j;
+      (x.wu ??= []).push(q);
+      warmClosed.delete(x);
+      if (last) x.s.push({w:q.w,r:q.r,d:false});
+    } else if (warm && next !== 'remove') {
+      x.s.splice(q.slot ?? 0,0,q);
+      delete q.slot;
+    }
+    if (!x.wu?.length) delete x.wu;
+    if (q.type === 'F') delete q.e;
+    delete q.type; delete q.x;
+    if (next === 'W') delete q.e;
+    if (next === 'D') q.x = true;
+    if (next === 'B' || next === 'F') q.type = next;
+    if (next === 'F') q.e = 0;
+    syncEntry(x);
+    if (x.done < x.sets) delete x.feel;
+    if (cur() === today() && !day(cur()).ex.some(e=>e.done)) {
+      delete day(cur()).t0; delete day(cur()).t1;
+    }
+    save(); redraw(x, `[data-i="${i}"].setType`);
+  };
+  openSheet(`${sheetHead('Set type')}<p class="sub">${esc(x.name)} · ${setLabels[code]} ${j+1}</p>
+    <ul>${Object.entries(setLabels).map(([v,label])=>choice('kind',`<span class="setBadge kind${v}">${v}</span> ${label}${code===v?' ✓':''}`,v)).join('')}
+    ${warm ? choice('kind','Remove warm-up','remove') : ''}</ul>
+    <p class="sub">Warm-ups are separate from workout totals. Failure records zero reps in reserve. Drop and back-off sets count toward volume but don’t set your next target.${last?' Moving the only set to warm-ups leaves a fresh working set.':''}</p>`,{kind:apply});
+}
+function rampSheet(x,i) {
+  const k=x.name.toLowerCase(), p=prog(k);
+  openSheet(`${sheetHead('Set options')}<p class="sub">${esc(x.name)} · Saved for this exercise</p>
+    <form id="rampForm">
+    <label>Warm-up steps (% × reps)<input name="steps" placeholder="40x10, 60x6, 80x3" value="${(p.ramp??[]).map(a=>a.join('x')).join(', ')}"></label>
+    <p class="sub">Leave blank for automatic steps. Use up to six increasing percentages. We round to available loads and skip steps at or above the working weight. Existing rows stay unchanged.</p>
+    <label>Warm-up rest (seconds, 0 to skip)<input type="number" name="warm" min="0" max="3600" required value="${p.warmRest??60}"></label>
+    <label>Working rest (seconds)<input type="number" name="work" min="1" placeholder="${data.rest??120}" value="${p.rest??''}"></label>
+    <button class="btn-block">Save options</button></form>`,{});
+  const form=$('rampForm'), f=form.elements;
+  f.steps.oninput=()=>f.steps.setCustomValidity('');
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const raw=f.steps.value.trim(), ramp=raw ? raw.split(',').map(s=>s.trim().split(/%?\s*[x×]\s*/i).map(Number)) : [];
+    if (!validRamp(ramp)) {
+      f.steps.setCustomValidity('Use 1–99% × 1–100 reps in increasing order, for example 40x10, 70x5');
+      return f.steps.reportValidity();
+    }
+    if (!day(cur()).ex.includes(x)) return closeSheet();
+    const prefs={...prog(k),warmRest:+f.warm.value};
+    if (ramp.length) prefs.ramp=ramp; else delete prefs.ramp;
+    if (f.work.value) prefs.rest=+f.work.value; else delete prefs.rest;
+    (data.prog??={})[k]=prefs;
+    closeSheet(); save(); redraw(x,`[data-i="${i}"][data-act="ramp"]`);
+  };
+}
+function validRamp(a) {
+  return Array.isArray(a) && a.length<=6 && a.every((pair,i)=>Array.isArray(pair) && pair.length===2 &&
+    pair.every(Number.isInteger) && pair[0]>(i?a[i-1][0]:0) && pair[0]<100 && pair[1]>0 && pair[1]<=100);
+}
 // ---------- log rows
 function rowAct(act, t, i) {
   const x = t.ex[i], done = () => { save(); redraw(x, `[data-i="${i}"][data-act]`); };
-  if (act === 'add') { const q = split(x).s.at(-1); if (x.s.length < 30) { const { e, ...n } = q; x.s.push({ ...n, d: false }); } syncEntry(x); return done(); }
+  if (act === 'add') { const q = split(x).s.at(-1); if (x.s.length < 30) { x.s.push({ w:q.w, r:q.r, d:false }); } syncEntry(x); return done(); }
   if (act === 'less') { split(x).s.pop(); syncEntry(x); return done(); }
   if (act === 'drop') { const q = split(x).s.at(-1), k = x.name.toLowerCase(); if (x.s.length < 30) x.s.push({ w: lighter(k, q.w, .8), r: q.r, d: false, x: true }); syncEntry(x); return done(); }
+  if (act === 'ramp') return rampSheet(x,i);
   if (act === 'warm') {
-    const w = setsOf(x)[0].w, k = x.name.toLowerCase();
-    const W = exTag(k).eq === 'barbell' ? warmup(w) : [[.4, 10], [.6, 6], [.8, 3]].map(([f, r]) => [lighter(k, w, f), r]).filter(([v], n, L) => v < w && (!n || v > L[n - 1][0]));
-    if (!W.length || W[0][0] >= w) return toast('Too light to need a warm-up');
+    const W = warmPlan(x);
+    if (!W.length) return toast('No lower weights available');
+    warmClosed.delete(x);
     split(x).wu = W.map(([v, r]) => ({ w: v, r, d: false }));
     return done();
   }
@@ -2143,16 +2244,25 @@ $('todayList').addEventListener('input', e => {
   if (!n.dataset.f || n.dataset.i === undefined || n.tagName !== 'INPUT') return;
   const x = rows[n.dataset.i], v = num(n.value);
   if (!day(cur()).ex.includes(x)) return;
-  if (n.dataset.wu) x.wu[n.dataset.wu - 1][n.dataset.f] = v;
+  if (n.dataset.wu) {
+    if (n.dataset.f === 'r' && v < 1) return;
+    x.wu[n.dataset.wu - 1][n.dataset.f] = n.dataset.f === 'r' ? Math.round(v) : v;
+  }
   else {
     const j = n.dataset.d - 1, S = split(x).s;
     if (n.dataset.f === 'r' && !(v >= 1)) return; // being cleared to type another number
     S[j][n.dataset.f] = n.dataset.f === 'r' ? Math.round(v) : v;
     // a new weight carries to the sets still to do
-    if (n.dataset.f === 'w' && !S[j].d && !S[j].x) for (let m = j + 1; m < S.length; m++) if (!S[m].d && !S[m].x) {
+    if (n.dataset.f === 'w' && !S[j].d && !S[j].x && S[j].type !== 'B') for (let m = j + 1; m < S.length; m++) if (!S[m].d && !S[m].x && S[m].type !== 'B') {
       S[m].w = v; $('todayList').querySelector(`input[data-i="${n.dataset.i}"][data-d="${m + 1}"][data-f="w"]`).value = v || '';
     }
     syncEntry(x);
+    if (!j && n.dataset.f === 'w') {
+      const controls = rowOf(x).querySelector('.setacts');
+      controls.querySelector('[data-act=ramp]').remove();
+      controls.querySelector('.warmOffer')?.remove();
+      controls.insertAdjacentHTML('beforeend',setControls(x,n.dataset.i));
+    }
     if (x === currentEx(day(cur()))) sessionTarget(x,S.find(q=>!q.d));
     if (!$('doneCard').hidden) $('finishKg').textContent = int(day(cur()).ex.reduce((sum,e)=>sum+vol(e),0));
   }
