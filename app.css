@@ -705,3 +705,35 @@ section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
   #weekPlot i {transform-origin:bottom;animation:weekGrow .35s ease-out}
   @keyframes weekGrow {from {transform:scaleY(0)}}
 }
+
+/* Isaac rank and achievement collection */
+#rankChip {position:relative}
+#rankChip::before {content:'';position:absolute;inset:2px;border-radius:50%;background:conic-gradient(var(--fill) var(--earned,0deg),var(--line) 0);mask:radial-gradient(closest-side,transparent 87%,black 90%);pointer-events:none}
+#rankChip[aria-current] svg {outline:none}
+#athlete {border-radius:24px;background:radial-gradient(ellipse at 82% 18%,color-mix(in srgb,var(--fill) 10%,transparent),transparent 44%),var(--card)}
+#athName {font-size:clamp(21px,6vw,30px);letter-spacing:-.04em}
+#athLevel {font-weight:800;letter-spacing:-.045em}
+#rankPath {padding:14px 0 0;margin-top:12px;border-top:1px solid var(--line);font-size:15px}
+#rankPath .row span,#badgeCount,#xpTotal {color:var(--accent-text);font-size:14px;font-variant-numeric:tabular-nums}
+.rankSteps {margin:10px 0;display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+.rankSteps i {height:7px;transform:skewX(-18deg);background:var(--line);border-radius:1px}
+.rankSteps .earned {background:var(--fill)}
+.rankSteps .earned+i:not(.earned) {background:linear-gradient(to right,var(--fill) var(--toward),var(--line) 0)}
+#armorCount {margin-top:8px}
+#badgeWall {gap:10px}
+#badgeWall .badge {display:flex;flex-direction:column;align-items:flex-start;gap:5px;border:1px solid color-mix(in srgb,var(--metal) 38%,var(--line));border-radius:16px;background:linear-gradient(145deg,color-mix(in srgb,var(--metal) 12%,var(--card)),var(--raise))}
+#badgeWall .locked {border-color:var(--line);background:color-mix(in srgb,var(--raise) 50%,var(--card))}
+.medal {display:grid;place-items:center;background:color-mix(in srgb,var(--metal) 16%,var(--card));border:2px solid var(--metal);border-radius:50%;width:48px;height:48px;box-shadow:0 0 0 3px var(--card) inset;color:var(--metal);margin-bottom:4px}
+.locked .medal {filter:grayscale(1);opacity:.55;border-style:dashed}
+#badgeWall .rar {color:var(--metal);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+#badgeWall .sub {font-size:13px;margin:0 0 7px}
+.badgeProgress {margin-top:auto;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.badgeProgress svg {color:var(--accent-text);vertical-align:middle}
+.locked .badgeProgress svg {color:var(--muted)}
+#badgeWall .bar {height:4px;width:100%}
+#badgeWall .bar i {background:var(--metal)}
+@media (prefers-reduced-motion:no-preference) {
+  #badgeWall .medal {animation:helmetEnter .35s ease-out}
+  #isaacFigure .isaacPortrait {animation:armorReveal .26s ease-out}
+  @keyframes armorReveal {from {opacity:.55;transform:translateY(4px)}}
+}
