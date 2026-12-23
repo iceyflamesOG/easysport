@@ -7,7 +7,7 @@ const MEDIA_CACHE = 'easysport-media-v1', KEEP_MAX = 60e6; // demonstrations kep
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // the muscle groups of your own exercises, as regions of the map
-const GROUP = { chest: ['chest'], back: ['lats', 'upper-back'], shoulders: ['delts-front', 'delts-side', 'delts-rear'], biceps: ['biceps'], triceps: ['triceps'], forearms: ['forearms'], quads: ['quads'],
+const GROUP = { shins:['shins'], serratus:['serratus'], obliques:['obliques'], abductors:['abductors'], adductors:['adductors'], chest: ['chest'], back: ['lats', 'upper-back'], shoulders: ['delts-front', 'delts-side', 'delts-rear'], biceps: ['biceps'], triceps: ['triceps'], forearms: ['forearms'], quads: ['quads'],
   hamstrings: ['hamstrings'], glutes: ['glutes'], calves: ['calves'], abs: ['abs'], 'lower back': ['erectors'] };
 const names = L => { const n = L.map((m, i) => i ? BODY[m][0].toLowerCase() : BODY[m][0]); return n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0] ?? ''; };
 
@@ -72,6 +72,7 @@ export function setupLibrary(ctx) {
     if (f.eq === 'none' ? needs(x).length || x.eq !== 'bodyweight' : f.eq && x.eq !== f.eq) return false;
     return (!f.motion || hasMotion(x)) && (!f.fav || isFav(x)) && (!f.gym || have(x));
   };
+  const primaryCounts = Object.fromEntries(Object.keys(BODY).map(m => [m, CATALOG.filter(x=>x.primary.includes(m)).length]));
   const filtered = () => !!(S.q || S.area || S.muscle || S.eq || S.motion || S.fav || S.gym);
   const row = x => `<div class="card exrow" style="padding-left:0"><button type="button" data-open="${esc(x.k)}">${thumb(x)}<span style="min-width:0"><b>${esc(x.name)}</b><span class="sub">${esc([eqText(x), x.primary.length ? names(x.primary) : x.m && cap(x.m)].filter(Boolean).join(' · '))}</span></span></button>
     <button type="button" class="iconbtn plain" data-fav="${esc(x.k)}" aria-pressed="${isFav(x)}" aria-label="Favourite: ${esc(x.name)}">${icon('bookmark', 22)}</button></div>`;
@@ -89,9 +90,9 @@ export function setupLibrary(ctx) {
     if (!$('lbBody').firstChild) $('lbBody').innerHTML = ['front', 'back'].map(s => `<figure>${body(s, {}, { tap: true })}<figcaption>${cap(s)}</figcaption></figure>`).join('');
     for (const p of $('lbBody').querySelectorAll('[data-m]')) p.setAttribute('class', `m${roles[p.dataset.m] ?? 0}`);
     $('lbMap').classList.toggle('off', !!S.q);
-    $('lbHint').textContent = S.muscle ? `${BODY[S.muscle][0]} selected. Tap again to clear.` : 'Tap a muscle to see its exercises.';
+    $('lbHint').textContent = S.muscle ? `${BODY[S.muscle][0]} selected. Tap again to clear.` : S.list ? 'Counts show primary exercises in the full library.' : 'Tap a muscle to see its exercises.';
     $('lbNames').hidden = !S.list; $('lbList').setAttribute('aria-expanded', S.list); $('lbList').textContent = S.list ? 'Hide list' : 'As a list';
-    $('lbNames').innerHTML = Object.entries(BODY).map(([m, b]) => chip('muscle', m, S.muscle === m, b[0])).join('');
+    $('lbNames').innerHTML = Object.entries(BODY).map(([m, b]) => chip('muscle', m, S.muscle === m, b[0] + ' · ' + primaryCounts[m])).join('');
     $('lbCount').textContent = `${plural(hit.length, 'exercise')}${filtered() ? '' : ' in total'}`; $('lbClear').hidden = !filtered();
     $('pickBar').hidden = !pick; if (pick) $('pickText').textContent = pick.label;
     let html;
@@ -215,6 +216,7 @@ export function setupLibrary(ctx) {
   }
   // your own exercise that is called like one in the catalogue
   const twin = x => x.cat ? null : CATALOG.find(c => [c.name, ...c.also].some(n => fold(n).replace(/s\b/g, '') === fold(x.k).replace(/s\b/g, '')));
+  const relatedRow = y => `<div class="exrow"><button type="button" data-x="open" data-v="${esc(y.k)}" style="padding:4px 0">${thumb(y)}<span style="min-width:0"><b>${esc(y.name)}</b><span class="sub">${esc(eqText(y))}${gym() && !have(y) ? ', not on your list' : ''}</span></span></button></div>`;
   function detail(k, name, done) {
     const x = { ...entry(k), name }, fresh = shown !== k; // done: sessions logged
     if ($('exView').closest('[data-tab]').hidden) return;
@@ -228,11 +230,14 @@ export function setupLibrary(ctx) {
     $('exLegend').innerHTML = (x.primary.length ? `<span><i class="dotm"></i><span><b>Main:</b> ${esc(names(x.primary))}</span></span>` : '') + (x.supporting.length ? `<span><i class="dotm s"></i><span><b>Supporting:</b> ${esc(names(x.supporting))}</span></span>` : '');
     tabs();
     const T = twin(x), alt = instead(x), V = MEDIA[x.id]?.views, src = x.cat ? x.refs.map(r => SOURCES[r]) : [];
+    const more = x.cat ? all().filter(y=>y.cat && y.id!==x.id && y.primary.includes(x.primary[0]) && !alt.some(a=>a.id===y.id))
+      .sort((a,b)=>have(b)-have(a) || Number(b.pattern===x.pattern)-Number(a.pattern===x.pattern)) : [];
     if (fresh || !$('xp-tech').contains(document.activeElement)) {
       $('xp-tech').innerHTML = `${T ? `<section class="tip" style="margin:0 0 12px">Is this the same as ${esc(T.name)}? Linking adds its technique and muscles. Your history and name stay.<div class="row"><button type="button" class="btn-sm" data-x="link" data-v="${T.id}">Yes, link it</button></div></section>` : ''}
         <section>${x.cue ? `<p class="cue">${esc(x.cue)}</p>` : '<p class="sub">No technique notes for your own exercises.</p>'}${x.setup ? `<h2 class="grp">Set up</h2><p>${esc(x.setup)}</p><h2 class="grp" style="margin-bottom:0">Steps</h2><ol class="nums">${x.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol>` : ''}</section>
         ${x.mistakes ? `<section><h2 style="font-size:17px;margin-bottom:4px">Common mistakes</h2><ul class="dash">${x.mistakes.map(s => `<li>${icon('x', 16)}<span>${esc(s)}</span></li>`).join('')}</ul></section>` : ''}
-        ${alt.length ? `<section><h2 style="font-size:17px">Do this instead</h2>${alt.map(y => `<div class="exrow"><button type="button" data-x="open" data-v="${esc(y.k)}" style="padding:4px 0">${thumb(y)}<span style="min-width:0"><b>${esc(y.name)}</b><span class="sub">${esc(eqText(y))}${gym() && !have(y) ? ', not on your list' : ''}</span></span></button></div>`).join('')}</section>` : ''}
+        ${alt.length ? `<section><h2 style="font-size:17px">Do this instead</h2>${alt.map(relatedRow).join('')}</section>` : ''}
+        ${more.length ? `<section><details id="moreMoves"><summary style="cursor:pointer;padding:12px 0">More for ${esc(BODY[x.primary[0]][0].toLowerCase())} · ${more.length}</summary>${more.map(relatedRow).join('')}</details></section>` : ''}
         ${V ? `<section><p id="keepText" class="sub">The demonstration plays when you tap Play (${(V.reduce((a, v) => a + v.bytes, 0) / 1e6).toFixed(1)} MB).</p><button type="button" class="ghost btn-block" data-x="keep" style="margin-top:8px">Keep for offline</button></section>` : ''}
         ${x.cat ? `<section><details class="src"><summary class="sub" style="min-height:44px;padding:11px 0;cursor:pointer">About this guide</summary><p class="sub">Written from common coaching knowledge. A qualified coach has not reviewed it yet. Stop if something hurts.</p>${src.map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`).join('<br>')}</details></section>` : ''}`;
       if (V) Promise.all(V.map(kept)).then(a => { const b = $('xp-tech').querySelector('[data-x=keep]'); if (b && a.every(Boolean)) { b.textContent = 'Kept for offline. Remove'; b.dataset.x = 'drop'; } });

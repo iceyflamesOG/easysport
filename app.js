@@ -91,7 +91,7 @@ const int = n => Math.round(n).toLocaleString('en-US');
 const hm = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const FEELS = ['Easy', 'OK', 'Hard']; // e.feel 1-3, set once every set is ticked
 // exercise tags: the user's choice (data.exInfo, per field) wins over the built-in table, which is never stored
-const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'lower back'];
+const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'lower back', 'shins', 'serratus', 'abductors', 'adductors', 'obliques'];
 const EQUIP = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'other'];
 const EX_DEFAULT = { // lowercase name: [muscle, equipment]
   'bench press': ['chest', 'barbell'], 'incline dumbbell press': ['chest', 'dumbbell'], 'push-up': ['chest', 'bodyweight'],
@@ -627,7 +627,7 @@ let heroEx = [], heroDo = () => {}; // what the workout card shows and what its 
 const lengthOf = L => Math.max(5, Math.round(L.reduce((a, x) => a + x.sets * ((exTag(x.name.toLowerCase()).kind === 'time' ? x.reps : 40) + restLen(x)) + 60, 0) / 300) * 5);
 const musclesOf = L => { const n = {}; for (const x of L) { const m = exTag(x.name.toLowerCase()).m; if (m) n[m] = (n[m] ?? 0) + x.sets; } return cap(Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]).join(', ') || ' ').trim(); };
 // the mannequin that shows what this workout trains: at least half of its sets must fall in that picture's groups
-const ART = { push: ['chest', 'shoulders', 'triceps'], pull: ['back', 'biceps', 'forearms'], legs: ['quads', 'hamstrings', 'glutes', 'calves'], posterior: ['hamstrings', 'glutes', 'lower back'], shoulders: ['shoulders'], arms: ['biceps', 'triceps', 'forearms'], core: ['abs', 'lower back'] };
+const ART = { push: ['chest', 'shoulders', 'triceps'], pull: ['back', 'biceps', 'forearms'], legs: ['quads', 'hamstrings', 'glutes', 'calves', 'shins', 'abductors', 'adductors'], posterior: ['hamstrings', 'glutes', 'lower back'], shoulders: ['shoulders'], arms: ['biceps', 'triceps', 'forearms'], core: ['abs', 'lower back', 'obliques', 'serratus'] };
 function artFor(L) {
   const n = {}; let sum = 0;
   for (const x of L) { const m = exTag(x.name.toLowerCase()).m; if (m) { n[m] = (n[m] ?? 0) + x.sets; sum += x.sets; } }
