@@ -1,3 +1,4 @@
+import {floorMove,floorDiagram} from './floor-motion.js';
 // Orthographic front projection. Elbow flexion toward the camera shortens
 // the projected forearm. The two sides share the same shoulder-local pose.
 const moves = new Map([
@@ -7,7 +8,7 @@ const moves = new Map([
   ['machine-shoulder-press','press'], ['barbell-overhead-press','press'],
   ['upright-row','row'], ['lat-pulldown','pull']
 ]);
-export const animated = id => moves.has(id);
+export const animated = id => moves.has(id)||floorMove(id);
 
 export function mountMotion(root,x) {
   const kind=moves.get(x.id), overhead=['press','pull'].includes(kind);
@@ -27,26 +28,30 @@ export function mountMotion(root,x) {
       ${bar||machine?'':[-28,14].map(a=>`<rect x="${a}" y="-18" width="14" height="36" rx="4" fill="url(#iron)" stroke="#9299a1"/>`).join('')}
       <rect x="-13" y="-12" width="26" height="25" rx="9" fill="url(#metal)" stroke="#272a30"/></g>
     </g></g>`;
-  const view=overhead?'-90 -80 560 460':kind==='raise'?'-115 0 610 455':'-20 0 420 450';
-  root.innerHTML=`<div class="stage map motion"><svg viewBox="${view}" role="img" aria-label="Front view movement diagram">
+  const floor=floorMove(x.id) && floorDiagram(x,paint);
+  const view=floor?'0 0 560 300':overhead?'-90 -80 560 460':kind==='raise'?'-115 0 610 455':'-20 0 420 450';
+  root.innerHTML=`<div class="stage map motion${floor?' floorDemo':''}"><svg viewBox="${view}" role="img" aria-label="${floor?'Side':'Front'} view movement diagram">
     <defs>${[['metal','#555861','#ede9e5','#30323b'],['iron','#191c22','#585f6b','#07090b'],['hot','#9c1026','#ff5e63','#cb0e22'],['warm','#ae4a18','#ffbc67','#c45514']].map(([id,a,b,c])=>`<linearGradient id="${id}"><stop stop-color="${a}"/><stop offset=".37" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`).join('')}
     <clipPath id="trunk"><path d="M135 0H245V124L268 144L253 212L239 259L253 345V460H127V345L141 259L127 212L112 144L135 124Z"/></clipPath></defs>
-    <image href="media/isaac-front.webp" width="380" height="744" clip-path="url(#trunk)"/>
+    ${floor?floor.html:`    <image href="media/isaac-front.webp" width="380" height="744" clip-path="url(#trunk)"/>
     ${[1,-1].map(s=>`<g transform="translate(190 0) scale(${s} 1)">${kind==='pull'?'<path fill="url(#hot)" d="M56 185Q53 235 47 247L73 208L77 163Z"/>':''}<path class="trap" fill="${paint('traps')}"/>${arm}</g>`).join('')}
     ${bar&&!['pull'].includes(kind)&&x.id!=='cable-curl'?'<g class="plates"><rect width="14" height="46" rx="4" fill="url(#iron)" stroke="#858c92"/><rect width="14" height="46" rx="4" fill="url(#iron)" stroke="#858c92"/></g>':''}
     <path class="rod" stroke="#999fa9" stroke-width="8" stroke-linecap="round"/>
-    </svg></div>
+` }
+    </svg>${floor?'<div class="floorKey"><span><i class="dotm"></i>Main</span><span><i class="dotm s"></i>Supporting</span></div>':''}</div>
     <div class="vctl"><div class="row"><button type="button" class="play">Play</button>
     <input type="range" min="0" max="1000" value="0" aria-label="Repetition position">
     <button type="button" class="ghost tempo" aria-label="Playback speed">1×</button></div>
-    <div class="sub">Front view · Movement diagram · <span></span></div></div>`;
+    <div class="sub">${floor?'Side':'Front'} view · Movement diagram · <span></span></div></div>`;
   const one=q=>root.querySelector(q), play=one('.play'), slider=one('input'), speed=one('.tempo');
   const limbs=[...root.querySelectorAll('.limb')].map(g=>['.upper','.lower','.grip','.weight','.wire'].map(q=>g.querySelector(q)));
   const plates=root.querySelectorAll('.plates rect');
   const traps=root.querySelectorAll('.trap'), rod=one('.rod'), label=one('.sub span');
+  const drawFloor=floor && floor.mount(one('svg'));
   let phase=0, rate=1, frame=0, last=0;
   function draw(){
     const t=(1-Math.cos(phase*2*Math.PI))/2;
+    if(drawFloor){slider.value=Math.round(1000*phase);label.textContent=drawFloor(t,phase);return}
     const h=169-(kind==='shrug'?29*t:0), a=87;
     let angle=.2, bend=.05, depth=1;
     if(kind==='raise'){angle+=1.38*t; bend=angle-.17}

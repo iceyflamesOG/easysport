@@ -840,3 +840,9 @@ section.fold {border-radius:18px}
 .adaptDays .check { width:100%; overflow-wrap:anywhere; }
 .adaptDays + p { margin:12px 0; }
 #adaptWeek { background:var(--raise); color:var(--accent-text); }
+.stage.floorDemo { height:auto; aspect-ratio: 560/360; max-height:350px; flex-direction:column; }
+.floorDemo svg { min-height:0; }
+.floorKey,.floorKey span { display:flex; align-items:center; gap:7px; }
+.floorKey { gap:18px; font-size:13px; color:#f5f7fa; padding-bottom:10px; }
+.floorKey .dotm { background:#ff4759; }
+.floorKey .dotm.s { background:#ffa33c; }
