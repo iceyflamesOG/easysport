@@ -1566,7 +1566,12 @@ const effort = (S, i, name) => {
 // Keep the preview and the actual starting targets in sync.
 function templateTarget(x, shorter = false) {
   const want = x.hi || x.fix ? { sets: x.sets, lo: x.reps, hi: x.hi } : null;
-  const target = suggest(x.name, want) ?? { ...x, lo: x.reps, why: 'Template target · no previous log' };
+  const prior = suggest(x.name, want);
+  const target = prior ?? { ...x, lo: x.reps, why: 'Template target · no previous log' };
+  if (easyWeek() && (!prior || !target.kg)) {
+    const kg = prior ? target.kg : lighter(x.name.toLowerCase(),target.kg||0,.85);
+    return {...target,kg,sets:Math.max(1,target.sets-1),light:true,why:target.sets>1?'Easy week · fewer sets':'Easy week · one set'};
+  }
   return shorter && target.sets > 1 ? { ...target, sets: target.sets - 1, light: true } : target;
 }
 
@@ -1847,6 +1852,76 @@ $('tplForm').onsubmit = e => {
   $('tplName').value = '';
   save(); render(); toast(`Saved template "${name}"`);
 };
+// Plan only open dates. Prefer space between sessions, then rotate primary groups.
+function adaptiveWeek(mon) {
+  const td = today(), dates = Array.from({length:7},(_,i)=>addDays(mon,i));
+  const occupied = dates.filter(d=>workedOut(d) || (d>=td && (plan.on(d)?.length || data.days[d]?.ex.length)));
+  const goal = weekGoalOf(mon), count = Math.max(0,goal-occupied.length);
+  const candidates = dates.filter(d=>d>=td && !occupied.includes(d) && !data.planAt?.[d] && !data.days[d]?.ex.length);
+  const chosen = [], anchors = [...occupied];
+  for (const d of [addDays(mon,-1),addDays(mon,7)]) if (workedOut(d)||plan.on(d)?.length) anchors.push(d);
+  const distance = d => anchors.length ? Math.min(...anchors.map(a=>Math.abs(dn(a)-dn(d)))) : 0;
+  while (chosen.length<count && candidates.length) {
+    candidates.sort((a,b)=>distance(b)-distance(a));
+    const d = candidates.shift();
+    chosen.push(d); anchors.push(d);
+  }
+  const pool = data.templates.filter(t=>t.id && t.ex.length);
+  const recent = new Map(), used = new Map(), additions = new Map();
+  for (let i=-7;i<7;i++) {
+    const d=addDays(mon,i);
+    const exercises = data.days[d]?.ex ?? [];
+    const groups = muscleSets(exercises,true);
+    const planned = (plan.on(d)??[]).filter(item=>item.t).map(plan.tpl);
+    if (chosen.includes(d) && pool.length) {
+      const ranked = pool.map(t=>{
+        const keys = [...muscleSets(t.ex).keys()];
+        const overlap = keys.filter(m=>recent.has(m) && i-recent.get(m)<=2).length;
+        return {t, score: (used.get(t.id)??0)*2 + (keys.length ? overlap/keys.length : 1), keys};
+      }).sort((a,b)=>a.score-b.score || (a.t.lastUsed??'').localeCompare(b.t.lastUsed??''));
+      const pick=ranked[0];
+      additions.set(d,pick.t); planned.push(pick.t);
+    }
+    for (const m of groups.keys()) recent.set(m,i);
+    if (d>=td) for (const t of planned) {
+      if (i>=0) used.set(t.id,(used.get(t.id)??0)+1);
+      for (const m of muscleSets(t.ex).keys()) recent.set(m,i);
+    }
+  }
+  return {dates,goal,occupied,additions,pool};
+}
+function adaptiveSheet(next=false) {
+  const mon=addDays(monday(today()),next?7:0);
+  const {dates,goal,occupied,additions,pool}=adaptiveWeek(mon);
+  const rows=dates.map(d=>{
+    const title=plan.wday(d)+' · '+shortDate(d), pick=additions.get(d);
+    const planned=plan.on(d)??[];
+    if (pick) return `<li><label class="check"><input type="checkbox" checked value="${d}" class="adaptPick"><span>${title}<br><b class="coachPick">${esc(pick.name)}</b><br><span class="sub">${esc(musclesOf(pick.ex))} · ~${lengthOf(pick.ex)} min</span></span></label></li>`;
+    const status=workedOut(d)?'Logged':d<today()?'Past':planned.length?planned.map(plan.label).join(' + '):data.days[d]?.ex.length?'In progress':'Rest';
+    return `<li><span>${title}<br><span class="sub">${esc(status)}</span></span>${d>=today() && data.planAt?.[d]?.length && !workedOut(d)?`<button class="ghost btn-sm" data-s="edit" data-v="${d}">Edit</button>`:''}</li>`;
+  });
+  const note=occupied.length>=goal?'Your goal is covered.':!pool.length?'Add a programme or build a template first.':!additions.size?'No open days left.': 'Suggestions rotate your templates and consider recent primary muscles. Uncheck any day to keep it free.';
+  openSheet(`${sheetHead('Adaptive programme')}
+    <div class="seg"><button data-s="thisWeek" aria-pressed="${!next}">This week</button><button data-s="nextWeek" aria-pressed="${next}">Next week</button></div>
+    <p><b>${occupied.length} of ${goal} days covered</b></p><p class="sub">${note}</p>
+    <ul class="adaptDays">${rows.join('')}</ul>
+    ${additions.size?'<p class="sub">Selected dates only. Your recurring plan stays unchanged.</p><button class="btn-block" data-s="applyWeek">Save selected days</button>':''}`,{
+    thisWeek:()=>adaptiveSheet(false), nextWeek:()=>adaptiveSheet(true),
+    edit:b=>plan.dateSheet(b.dataset.v),
+    applyWeek:()=>{
+      const selected=[...$('sheetBody').querySelectorAll('.adaptPick:checked')].map(n=>n.value);
+      if (!selected.length) return toast('Select at least one day');
+      const fresh=adaptiveWeek(mon);
+      if (selected.some(d=>fresh.additions.get(d)?.id!==additions.get(d).id)) {
+        adaptiveSheet(next); return toast('Plan changed. Review the new suggestions.');
+      }
+      for (const d of selected) plan.setAt(d,[{t:additions.get(d).id}]);
+      closeSheet(); save(); render(); toast('Scheduled '+plural(selected.length,'workout'));
+    }
+  });
+}
+$('adaptWeek').onclick=()=>adaptiveSheet();
+
 // starter programmes: kg 0, so suggest() fills real weights from the user's own history later
 const PROGRAMMES = [
   ['Push Pull Legs', [
@@ -2004,7 +2079,7 @@ function recoveryPanel(template, targets, shorter) {
   const health = data.days[cur()]?.health ?? {};
   const readings = [health.sleep > 0 && hm(health.sleep) + ' sleep', health.rhr > 0 && Number(health.rhr) + ' bpm resting'].filter(Boolean);
   const count = targets.reduce((n,t) => n + t.sets, 0);
-  const adjustable = shorter || targets.some(t => t.sets > 1);
+  const adjustable = !easyWeek() && (shorter || targets.some(t => t.sets > 1));
   const hint = shorter ? 'One fewer set per exercise, minimum one. Weights and reps stay as shown. Your template stays unchanged.'
     : adjustable ? 'Feeling tired? Try fewer sets for this workout only.' : '';
   return `<div class="recoveryPanel">
@@ -2336,7 +2411,7 @@ function coachTip(t, next, resting) {
   box.hidden = true;
   if (active) return;
   const say = (text, ...bs) => { box.hidden = false; box.innerHTML = `${text}<div class="row">${bs.map(([k, l], i) => `<button type="button" class="btn-sm${i ? ' ghost' : ''}" data-tip="${k}">${l}</button>`).join('')}</div>`; };
-  if (easyWeek()) return say(`Easy week until ${shortDate(addDays(E.at, 6))}: weights are about 15% lower.`, ['endEasy', 'End it now']);
+  if (easyWeek()) return say(`Easy week through ${shortDate(addDays(E.at, 6))}. New targets use lighter weights or fewer sets.`, ['endEasy', 'End it now']);
   if (t.ex.length) return;
   if (lightDay() === td) return say('Lighter session today: weights are about 10% lower.', ['normal', 'Train normally']);
   const past = Array.from({ length: 21 }, (_, i) => data.days[addDays(td, -i - 1)]?.health?.rhr).filter(Boolean).sort((a, b) => a - b), usual = past.length > 4 ? past[past.length >> 1] : 0;
@@ -2350,11 +2425,25 @@ function coachTip(t, next, resting) {
     const tired = [...now.keys()].filter(m => now.get(m) >= 3 && was.get(m) >= 6);
     if (tired.length) return say(`You did ${tired.map(m => `${was.get(m)} sets for ${esc(m)}`).join(' and ')} yesterday, and this workout trains ${tired.length > 1 ? 'them' : 'it'} again. Another day or workout gives more rest.`, ['fine', 'Keep it'], ...(data.templates.length > 1 ? [['other', 'Another workout']] : []));
   }
-  if (!E.every || E.snooze > td) return;
-  const lifts = Object.keys(data.days).filter(d => data.days[d].ex.some(lifted)).sort(), from = E.at ? addDays(E.at, 7) : lifts[0];
-  // only after regular training: at least one workout for every week of the block
-  if (from && td >= addDays(from, E.every * 7) && lifts.filter(d => d >= addDays(td, -E.every * 7)).length >= E.every)
-    say(`${E.every} weeks of training without an easy week. Take one now?`, ['easy', 'Start easy week'], ['snooze', 'Not yet']);
+  if (!next || E.snooze > td) return;
+  // Only rated working sessions count. A lighter day or easy week resets the run.
+  const rated = [];
+  for (let i=1;i<=14 && rated.length<3;i++) {
+    const d=addDays(td,-i);
+    if (E.at && d<addDays(E.at,7)) break;
+    const entries=(data.days[d]?.ex??[]).filter(lifted);
+    if (entries.length && entries.every(e=>e.light)) break;
+    const scores=entries.filter(e=>!e.light && e.feel && e.done===e.sets);
+    if (scores.length) rated.push(scores.filter(e=>e.feel===3).length*2>=scores.length);
+  }
+  const hard=!E.disableRatings && rated.length===3 && rated.every(Boolean);
+  const due=[6,8,10,12].includes(E.every) && (!E.at || td>=addDays(E.at,7+7*E.every)) &&
+    Array.from({length:E.every},(_,w)=>Array.from({length:7},(_,i)=>data.days[addDays(td,-1-w*7-i)])
+      .some(day=>day?.ex.some(e=>lifted(e)&&!e.light))).every(Boolean);
+  if (hard || due) {
+    const why=hard?'At least half your rated exercises felt hard in each of your last three rated sessions.':`You logged strength work in each of the last ${E.every} weeks.`;
+    say(why+' Try a 7-day deload? New workout targets use lighter weights or fewer sets.', ['easy','Start easy week'], ['snooze','Ask in 7 days']);
+  }
 }
 $('woTip').onclick = e => {
   const k = e.target.closest('[data-tip]')?.dataset.tip, td = today();
