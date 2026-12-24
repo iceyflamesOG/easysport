@@ -924,7 +924,10 @@ function render() {
 
   // protein: same shape, grams against the day's stamped goal
   const prot = protOf(t), pg = t.pg ?? pGoal();
-  $('proteinTitle').textContent = active ? `Food ${when}` : new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const dayName = new Date(cur() + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  $('proteinTitle').textContent = `${!active ? 'Today · ' : active === addDays(today(), -1) ? 'Yesterday · ' : ''}${dayName}`;
+  $('proteinTitle').classList.toggle('past', !!active);
+  $('foodToday').hidden = !active; $('foodNext').disabled = !active;
   if (document.body.dataset.page === 'food') renderFood(t);
   renderRecovery(when);
   setRing('pFill', prot / pg, 'var(--fill)');
@@ -2641,6 +2644,10 @@ $('mealsAll').onclick = () => { allMeals = !allMeals; render(); };
 $('myMeals').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-meal]'); if (b) mealSheet(data.foods.meals[b.dataset.meal]); };
 $('foodNew').onclick = () => ownFood();
 $('myFoods').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-mine]'); if (b) ownFood(null, data.foods.list[b.dataset.mine]); };
+// Nutrition's day arrows: everything on the page then reads and writes that day
+const foodDay = d => { active = d < today() ? d : null; mealFor = null; resetForm(); render(); };
+document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => foodDay(addDays(cur(), +b.dataset.day)));
+$('foodToday').onclick = () => { foodDay(today()); $('proteinTitle').previousElementSibling.focus(); };
 $('foodCopy').onclick = () => { for (const f of data.days[addDays(cur(), -1)].food) addFoods([f], f.m); save(); render(); rewards(); };
 $('meals').onclick = e => {
   const b = e.target.closest('[data-food]'), keep = e.target.closest('[data-keep]')?.dataset.keep, F = day(cur()).food;

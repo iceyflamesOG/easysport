@@ -106,7 +106,8 @@
   </form>
 </section>
 
-<div class="pagehead" data-tab="food"><h1>Nutrition</h1><p id="proteinTitle"></p></div>
+<div class="pagehead" data-tab="food"><div class="row spread"><h1>Nutrition</h1><button id="foodToday" type="button" class="ghost btn-sm" hidden>Back to today</button></div>
+  <div class="daystep" role="group" aria-label="Day"><button type="button" class="iconbtn" data-day="-1" aria-label="Previous day"><i data-icon="chevL"></i></button><p id="proteinTitle" aria-live="polite"></p><button id="foodNext" type="button" class="iconbtn" data-day="1" aria-label="Next day"><i data-icon="chevR"></i></button></div></div>
 <section id="fuel" data-tab="food">
   <div class="energy">
     <div class="calorieDial">
