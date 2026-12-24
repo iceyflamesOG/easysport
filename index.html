@@ -84,7 +84,8 @@
 
 <section data-tab="water">
   <button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button>
-  <h2 id="waterTitle">Water today</h2>
+  <div class="row spread"><h2 style="margin:0">Water</h2><button type="button" data-today class="ghost btn-sm" hidden>Back to today</button></div>
+  <div class="daystep" role="group" aria-label="Day"><button type="button" class="iconbtn" data-day="-1" aria-label="Previous day"><i data-icon="chevL"></i></button><p aria-live="polite"></p><button type="button" class="iconbtn" data-day="1" aria-label="Next day"><i data-icon="chevR"></i></button></div>
   <div class="bigring">
     <svg id="ring" class="ring" viewBox="0 0 120 120" width="160" height="160" role="img" aria-label="Water progress">
       <circle class="track" cx="60" cy="60" r="50" stroke-width="10"/>
@@ -106,8 +107,8 @@
   </form>
 </section>
 
-<div class="pagehead" data-tab="food"><div class="row spread"><h1>Nutrition</h1><button id="foodToday" type="button" class="ghost btn-sm" hidden>Back to today</button></div>
-  <div class="daystep" role="group" aria-label="Day"><button type="button" class="iconbtn" data-day="-1" aria-label="Previous day"><i data-icon="chevL"></i></button><p id="proteinTitle" aria-live="polite"></p><button id="foodNext" type="button" class="iconbtn" data-day="1" aria-label="Next day"><i data-icon="chevR"></i></button></div></div>
+<div class="pagehead" data-tab="food"><div class="row spread"><h1>Nutrition</h1><button type="button" data-today class="ghost btn-sm" hidden>Back to today</button></div>
+  <div class="daystep" role="group" aria-label="Day"><button type="button" class="iconbtn" data-day="-1" aria-label="Previous day"><i data-icon="chevL"></i></button><p id="proteinTitle" aria-live="polite"></p><button type="button" class="iconbtn" data-day="1" aria-label="Next day"><i data-icon="chevR"></i></button></div></div>
 <section id="fuel" data-tab="food">
   <div class="energy">
     <div class="calorieDial">

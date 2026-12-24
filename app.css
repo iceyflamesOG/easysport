@@ -852,7 +852,8 @@ section.fold {border-radius:18px}
 .daystep .past {color:var(--accent-text)}
 .daystep .iconbtn {background:none}
 .daystep :disabled {opacity:.3}
-body[data-page=food] #editBar {display:none}
+body:is([data-page=food],[data-page=water]) #editBar {display:none}
+[data-tab=water] .daystep {margin:8px 0 16px;background:var(--raise)}
 
 /* Sideways workout: the current exercise and the rest clock stay on the left, the sets scroll on the right */
 @media (orientation:landscape) and (min-width:740px) and (max-height:500px) {

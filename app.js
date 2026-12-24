@@ -901,7 +901,6 @@ function render() {
   $('goal').value = data.goal; $('goalTop').value = data.goalTop ?? ''; $('platesIn').value = plateSet().join(', '); renderCfg(); $('weekGoal').value = data.weekGoal; $('pGoal').value = pGoal(); $('barKg').value = barKg();
 
   // water: Home card and the Water screen
-  $('waterTitle').textContent = `Water ${when}`;
   setRing('ringFill', t.water / goal, 'var(--fill)');
   cancelAnimationFrame(waterFrame);
   goalBar('hw', t.water, goal);
@@ -914,7 +913,7 @@ function render() {
   // pace: the goal spread evenly over 08:00-21:00; only live today and while the goal isn't reached
   const now = new Date(), pace = Math.floor(goal * Math.min(Math.max((now.getHours() * 60 + now.getMinutes() - 480) / 780, 0), 1) / 100) * 100;
   const paced = !active && pace > 0 && t.water < goal, tick = `rotate(${pace / goal * 360} 60 60)`;
-  const more = t.water >= goal && data.goalTop > t.water;
+  const more = !active && t.water >= goal && data.goalTop > t.water;
   $('pace').hidden = !paced && !more;
   $('pace').textContent = more ? `Goal reached · up to ${litres(data.goalTop)} L today`
     : `Pace: ${litres(pace)} L by now${t.water < pace ? ` · ${int(pace - t.water)} ml behind` : ''}`;
@@ -924,10 +923,10 @@ function render() {
 
   // protein: same shape, grams against the day's stamped goal
   const prot = protOf(t), pg = t.pg ?? pGoal();
-const dayName = new Date(cur() + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  $('proteinTitle').textContent = `${!active ? 'Today · ' : active === addDays(today(), -1) ? 'Yesterday · ' : ''}${dayName}`;
-  $('proteinTitle').classList.toggle('past', !!active);
-  $('foodToday').hidden = !active; $('foodNext').disabled = !active;
+  const dayName = `${!active ? 'Today · ' : active === addDays(today(), -1) ? 'Yesterday · ' : ''}${new Date(cur() + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`;
+  for (const p of document.querySelectorAll('.daystep p')) { p.textContent = dayName; p.classList.toggle('past', !!active); }
+  for (const b of document.querySelectorAll('[data-today]')) b.hidden = !active;
+  for (const b of document.querySelectorAll('[data-day="1"]')) b.disabled = !active;
   if (document.body.dataset.page === 'food') renderFood(t);
   renderRecovery(when);
   setRing('pFill', prot / pg, 'var(--fill)');
@@ -1987,6 +1986,7 @@ document.addEventListener('click', e => {
   if (go) show(go.dataset.go);
   // Back on the exercise page returns to the same spot it was opened from; other inner screens return to the last tab
   if (e.target.closest('[data-back]')) {
+    if (active && document.body.dataset.page === 'water') goDay(today()); // Today always opens on today
     const from = !$('exTitle').closest('[data-tab]').hidden && trail.pop();
     if (from?.k) { exOpen = from.k; lib.stop(); render(); show('exercise'); }
     else { exOpen = null; if (from?.tab === 'library') lib.back(); else { if (document.body.dataset.page === 'library') lib.endPick(); show(from ? from.tab : sessionStorage.getItem('easysport-tab') || 'today'); } }
@@ -2644,10 +2644,10 @@ $('mealsAll').onclick = () => { allMeals = !allMeals; render(); };
 $('myMeals').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-meal]'); if (b) mealSheet(data.foods.meals[b.dataset.meal]); };
 $('foodNew').onclick = () => ownFood();
 $('myFoods').onclick = e => { const b = e.target.closest('li')?.querySelector('[data-mine]'); if (b) ownFood(null, data.foods.list[b.dataset.mine]); };
-// Nutrition's day arrows: everything on the page then reads and writes that day
-const foodDay = d => { active = d < today() ? d : null; mealFor = null; resetForm(); render(); };
-document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => foodDay(addDays(cur(), +b.dataset.day)));
-$('foodToday').onclick = () => { foodDay(today()); $('proteinTitle').previousElementSibling.focus(); };
+// day arrows on Water and Nutrition: everything on the page then reads and writes that day
+const goDay = d => { active = d < today() ? d : null; mealFor = null; resetForm(); render(); };
+document.querySelectorAll('[data-day]').forEach(b => b.onclick = () => goDay(addDays(cur(), +b.dataset.day)));
+document.querySelectorAll('[data-today]').forEach(b => b.onclick = () => { goDay(today()); b.closest('[data-tab]').querySelector('[data-day="-1"]').focus(); });
 $('foodCopy').onclick = () => { for (const f of data.days[addDays(cur(), -1)].food) addFoods([f], f.m); save(); render(); rewards(); };
 $('meals').onclick = e => {
   const b = e.target.closest('[data-food]'), keep = e.target.closest('[data-keep]')?.dataset.keep, F = day(cur()).food;
