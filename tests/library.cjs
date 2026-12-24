@@ -43,7 +43,7 @@ run(async b => {
     await p.reload(); await p.waitForSelector('body.ready');
     const e = (await idb(p)).days[day()].ex[0];
     ok(T('the set is still there after a reload'), e.name === 'Bodyweight Squat' && e.done === 1 && e.sets === 3, e);
-    await nav(p, 'workout'); await p.click('#exList [data-ex]'); await pause(p);
+    await nav(p, 'workout'); await p.click('#exFold>summary'); await p.click('#exList [data-ex]'); await pause(p);
     ok(T('History shows it'), await p.isVisible('#exRecent li') && (await p.textContent('#exRecent')).includes('1×8'), await p.textContent('#exRecent'));
     await p.click('#exAdd'); await pause(p);
     ok(T('adding again goes to the same entry'), (await idb(p)).days[day()].ex.length === 1);

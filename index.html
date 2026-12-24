@@ -312,26 +312,27 @@
 </section>
 <section id="progList" class="progs off" data-tab="workout" style="margin-top:0"></section>
 <section data-tab="workout" id="templates">
-  <h2 class="templateTitle"><i data-icon="list"></i>Templates</h2>
   <button id="tplNew" type="button" class="ghost btn-block" style="margin-bottom:12px"><i data-icon="pencil"></i>Build a template</button>
+  <div class="fold"><details id="tplFold">
+  <summary><i data-icon="list"></i><b>All templates</b><span id="tplCount" class="sub"></span><i data-icon="chevR" class="chev"></i></summary>
   <form id="tplForm" class="row" style="margin-bottom:12px">
     <input id="tplName" placeholder="Template name (e.g. Legs)" aria-label="Template name" autocomplete="off" required>
     <button type="submit" style="flex:none">Save today</button>
   </form>
   <ul id="tplList"></ul>
-
+  </details></div>
 </section>
 
-<section class="c2" data-tab="workout">
-  <p class="label"><i data-icon="dumbbell"></i>Your exercises</p>
-  <ul id="exList"></ul>
-</section>
+<section class="c2 fold" data-tab="workout"><details id="exFold">
+  <summary><i data-icon="dumbbell"></i><b>Your exercises</b><span id="exCount" class="sub"></span><i data-icon="chevR" class="chev"></i></summary>
+  <ul id="exList" style="margin-top:12px"></ul>
+</details></section>
 
-<section data-tab="workout">
-  <p class="label">Muscles</p>
-  <ul id="muscleList"></ul>
+<section class="fold" data-tab="workout"><details id="musFold">
+  <summary><i data-icon="chart"></i><b>Muscles</b><span id="musCount" class="sub"></span><i data-icon="chevR" class="chev"></i></summary>
+  <ul id="muscleList" style="margin-top:12px"></ul>
   <p id="untagged" class="sub" style="margin-top:8px" hidden></p>
-</section>
+</details></section>
 
 <div class="pagehead" data-tab="library"><button type="button" class="back" data-back><i data-icon="chevL"></i>Back</button><h1>Library</h1></div>
 <div data-tab="library">

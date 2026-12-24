@@ -26,8 +26,10 @@ run(async browser=>{
     await p.fill('#iS','5');
     await action('ok');
     await action(library?'close':'finish');
+    ok(name+' shows in the opened list',await p.locator('#tplList [data-tpl]').last().isVisible());
     await p.waitForTimeout(300);
     await p.reload();
+    await p.click('#tplFold>summary');
     await p.waitForSelector('#tplList [data-tpl]');
     const list=p.locator('#tplList [data-tpl]');
     ok(name+' appended once without moving others',(await list.first().textContent()).includes('Push day')&&await list.count()===(library?5:4)&&(await list.last().textContent()).includes(name));

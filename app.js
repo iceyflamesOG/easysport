@@ -1163,6 +1163,7 @@ function render() {
   for (const x of exKeys) { const m = exTag(x.k).m; if (m && x.last) { mus[m] ??= { last: x.last, sets: 0 }; if (x.last > mus[m].last) mus[m].last = x.last; } }
   for (const d of weekDays) for (const e of data.days[d].ex.filter(lifted)) { const m = exTag(e.name.toLowerCase()).m; if (m) mus[m].sets += Math.min(e.done || 0, e.sets); }
   const most = Math.max(1, ...Object.values(mus).map(v => v.sets));
+  $('exCount').textContent = exKeys.length || ''; $('musCount').textContent = Object.keys(mus).length || '';
   $('muscleList').innerHTML = Object.entries(mus).sort((a, b) => a[1].last.localeCompare(b[1].last)).map(([m, v]) =>
     `<li><span><b>${m[0].toUpperCase() + m.slice(1)}</b><br><span class="sub">last: ${since(v.last)}</span></span>
       <span class="sub" style="text-align:right">${plural(v.sets, 'set')} this week<span class="bar mbar" aria-hidden="true"><i style="width:${v.sets / most * 100}%"></i></span></span></li>`).join('')
@@ -1279,6 +1280,7 @@ function render() {
   }
 
   if (!$('tplList').closest('section').hidden) {
+    $('tplCount').textContent = data.templates.length || '';
     $('tplList').innerHTML = data.templates.map((p, i) => {
       const kind = artFor(p.ex), muscles = musclesOf(p.ex);
       const preview = kind ? workoutArt(kind, p.ex, lib.entry, equipped, 'tplCrop'+i) : icon('barbell', 28);
@@ -1953,7 +1955,7 @@ const progTemplates = i => PROGRAMMES[i][1].map(([name, list]) => ({ name, ex: l
 // appends the programme's templates, skipping names already there (any case); returns how many were added
 const addProgramme = i => {
   const have = new Set(data.templates.map(p => p.name.toLowerCase())), add = progTemplates(i).filter(p => !have.has(p.name.toLowerCase()));
-  data.templates.push(...add);
+  data.templates.push(...add); $('tplFold').open = true; // a new template is shown, not hidden in the closed list
   return add.length;
 };
 const progInfo = ([name, ts]) => `<span><b>${name}</b>${ts.map(([t, list]) =>
@@ -2804,7 +2806,7 @@ function tplSheet(p) {
     if (draft) {
       if (!p.ex.length) return;
       p.name ||= 'New template';
-      data.templates.push(p);
+      data.templates.push(p); $('tplFold').open = true;
       draft = false;
     }
     save(); render();

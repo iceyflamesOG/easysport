@@ -18,6 +18,7 @@ run(async browser=>{
       await p.locator('#templates').evaluate(e=>e.scrollIntoView());
       await p.screenshot({path:'/tmp/tpl-'+colorScheme+'.png'});
     }
+    await p.click('#tplFold>summary');
     await p.click('.templateArt');
     ok('preview opens editor',await p.inputValue('#tN')==='Push day');
     ok('no errors',!c.errors.length,c.errors);
