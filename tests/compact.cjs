@@ -15,6 +15,11 @@ run(async browser=>{
    if(process.env.SHOTS)await p.screenshot({path:'/tmp/'+expected+'.png'});
    ok(label+' crop',await p.locator('#woArt svg').evaluate(s=>s.viewBox.baseVal.height)===expected);
    ok('art ends before prompt',await p.evaluate(()=>document.querySelector('#woArt').getBoundingClientRect().bottom<=document.querySelector('#woTip').getBoundingClientRect().top&&!document.querySelector('#woTip').hidden));
+   if(expected!==350)ok(label+' keeps both feet',await p.evaluate(()=>{
+     const s=document.querySelector('#woArt svg'),m=s.getScreenCTM(),box=document.querySelector('#woArt').getBoundingClientRect(),clip=s.querySelector('clipPath path');
+     const at=(x,y)=>new DOMPoint(x,y).matrixTransform(m), inside=(x,y)=>clip.isPointInFill(new DOMPoint(x,y));
+     return at(76,731).x>=box.left && at(304,731).x<=box.right && at(76,731).y<=box.bottom+1 && inside(77,728) && inside(303,728);
+   }));
    ok('four tabs and no Today Library',await p.locator('.tabs button').count()===4 && !await p.getByText('Library',{exact:true}).first().isVisible());
    await p.click('#rankChip');
    ok('helmet opens profile',await p.isVisible('#athlete'));

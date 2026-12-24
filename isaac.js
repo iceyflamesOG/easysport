@@ -67,7 +67,7 @@ export function setupIsaac({$,show,render}) {
   const select = $('isaacMuscle');
   for (const [k,[name]] of Object.entries(BODY)) select.add(new Option(name,k));
   select.onchange=()=>{ selected=select.value; paint(); };
-  $('isaacSide').onclick=()=>{rear=!rear;render()};
+  $('isaacSide').onclick=()=>{rear=!rear;$('isaacFigure').classList.add('turned');render()};
   $('isaacStyle').onclick=()=>$('suitPicker').showModal();
   $('suitClose').onclick=()=>$('suitPicker').close();
   $('suitChoices').onclick=e=>{
@@ -161,14 +161,16 @@ export function workoutArt(kind, exercises, lookup, equipped, clipId = 'training
   const side = rear ? 'back' : 'front';
   // Mixed push/pull sessions are still upper body. Keep the whole figure only for mixed body regions.
   const crop = !legs ? [0,0,380,350] : upper ? [0,0,380,744] :
-    [...main].some(trunk) ? [94,196,192,548] : [94,278,192,466];
+    [...main].some(trunk) ? [70,196,240,548] : [70,278,240,466];
   const [x,y,width,height]=crop;
+  // Legs only: narrow beside the thighs so the hands stay out, wide below them so the feet stay whole.
+  const cut = legs && !upper ? `M94 ${y}H286V560H310V744H70V560H94Z` : `M${x} ${y}h${width}v${height}h${-width}Z`;
   const zones=Object.entries(ANATOMY[side].parts).map(([m,d])=>
     main.has(m)||help.has(m) ? `<path class="zone" data-target="${m}" fill="${main.has(m)?'#ff394b':'#ff912e'}" d="${d}"/>`:'').join('');
   const trim=['#77808b','#d58d61','#e1e6ef','#ffcb50','#8af1ef','#3f9fff','#b074ff','#ff3548','#edbf54'][equipped];
   const crest=rear?'M150 46Q151 13 190 13T230 46L229 52Q190 39 151 52Z':'M150 51Q151 13 190 13T230 51Z';
   return `<svg viewBox="${crop.join(' ')}" preserveAspectRatio="xMidYMin meet" data-region="${legs ? upper ? 'full' : 'lower' : 'upper'}" data-view="${side}">
-    <defs><clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath></defs>
+    <defs><clipPath id="${clipId}"><path d="${cut}"/></clipPath></defs>
     <g clip-path="url(#${clipId})"><image href="media/isaac-${side}.webp" width="380" height="744"/>${zones}
     <path d="${crest}" class="zone" fill="${trim}"/>
     <path d="${rear?'M154 71 Q190 62 226 71':'M157 57 Q190 61 223 57'}" stroke="${equipped===8?'#C4F042':trim}" stroke-width="3" fill="none"/>

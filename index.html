@@ -100,6 +100,10 @@
     <button type="button" class="ghost" data-w="330">+ 330 ml</button>
     <button type="button" class="ghost" data-w="500">+ 500 ml</button>
   </div>
+  <form id="wForm" class="row" style="margin-top:12px">
+    <input id="wAmount" type="number" min="1" max="5000" step="1" inputmode="numeric" required placeholder="Custom amount (ml)" aria-label="Custom amount in millilitres">
+    <button type="submit" class="ghost" style="flex:none">Add</button>
+  </form>
 </section>
 
 <div class="pagehead" data-tab="food"><h1>Nutrition</h1><p id="proteinTitle"></p></div>
@@ -184,7 +188,7 @@
   <div class="row spread">
     <div style="min-width:0;flex:1"><h2 id="athName" style="margin:0 0 4px;overflow-wrap:anywhere"></h2><div id="athRank" class="rank"></div><div id="athLevel" class="stat"></div><div id="athBar" style="margin-top:12px"></div></div>
     <div class="suitStage"><div id="isaacFigure" role="img"></div>
-      <button id="isaacSide" type="button" aria-label="Show back"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7C-2 9 0 18 13 17M16 7C25 9 24 15 18 16M10 14l3 3-3 3M5 5l3 2-2 3"/></svg></button></div>
+      <button id="isaacSide" type="button" aria-label="Show back"></button></div>
   </div>
   <div id="rankPath"></div>
   <button type="button" id="isaacStyle" aria-haspopup="dialog"><span>Isaac armor</span><strong id="suitLabel"></strong><span aria-hidden="true">›</span></button>

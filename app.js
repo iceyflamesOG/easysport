@@ -2011,6 +2011,12 @@ function quickAdd(f, n) {
   undo = { add: { d, f, n }, t: setTimeout(() => { undo = null; $('undo').innerHTML = ''; }, 5000) };
   $('undo').innerHTML = `<span>Added ${f === 'water' ? n + ' ml' : n + ' g'}</span><button type="button">Undo</button>`;
 }
+$('wForm').onsubmit = e => {
+  e.preventDefault();
+  const ml = Math.round(+$('wAmount').value);
+  if (ml > 0) quickAdd('water', ml);
+  $('wAmount').value = ''; $('wAmount').blur(); // closes the keyboard, so the ring and Undo are visible
+};
 $('tilePlus').onclick = () => {
   const card = $('waterCard'), counter = $('hwPct');
   const from = parseInt(counter.textContent, 10), wasFull = card.classList.contains('filled');

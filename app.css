@@ -138,7 +138,6 @@ body:is([data-page=exercise], [data-page=log]) .top { display:none; } /* those s
 #woArt img {display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom}
 .hero.art:has([data-region="full"]) .herotext {min-height:clamp(195px,52vw,238px)}
 .hero.art:has([data-region="lower"]) .herotext {min-height:184px}
-#woArt svg[data-region="full"] {transform:scale(1.14);transform-origin:50% 0}
 @media (max-width:339px) { .hero.art h2 {font-size:23px} }
 
 .weekrow { display:flex; align-items:center; gap:16px; }
@@ -544,7 +543,7 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 #isaacFigure:before {inset:0 -10%;background:radial-gradient(ellipse,var(--halo),transparent 69%),radial-gradient(ellipse at 50% 70%,var(--rim),transparent 52%);opacity:.28}
 #isaacFigure:after {bottom:0;left:8%;width:84%;height:5%;background:radial-gradient(ellipse,#0006,transparent 70%)}
 #isaacFigure svg {display:block;width:100%;height:auto;aspect-ratio:1/2;overflow:hidden}
-#isaacSide {width:44px;height:44px;display:grid;place-items:center;position:absolute;right:-10px;top:-10px;padding:0;background:transparent;color:var(--text);border-radius:50%}
+#isaacSide {position:absolute;inset:0;width:100%;height:100%;padding:0;background:transparent;border-radius:16px;-webkit-tap-highlight-color:transparent}
 #isaacStyle {display:flex;align-items:center;width:100%;gap:10px;margin:14px 0;background:var(--raise);color:var(--text);font-size:14px;flex-wrap:wrap}
 #isaacStyle strong {margin-left:auto}
 #isaacStyle span:last-child {font-size:22px}
@@ -586,7 +585,11 @@ body[data-page=exercise] .snacks { bottom:calc(env(safe-area-inset-bottom) + 144
 @keyframes helmetEnter {from {opacity:0;transform:scale(.6) rotate(-12deg)} 65% {transform:scale(1.12)}}
 
 /* Today */
-#woCard.art .workoutIntro:before {mask-image:linear-gradient(to top,transparent,#000 32%)}
+/* stripes fade out on every side, so no edge shows beside the text */
+#woCard.art .workoutIntro:before {left:38%;-webkit-mask-image:radial-gradient(62% 66% at 72% 36%,#000 25%,transparent);mask-image:radial-gradient(62% 66% at 72% 36%,#000 25%,transparent)}
+/* whole legs: keep the feet solid, soften the waist where the figure is cut */
+#woArt:has([data-region="full"]) {-webkit-mask-image:none;mask-image:none}
+#woArt:has([data-region="lower"]) {-webkit-mask-image:linear-gradient(#0000,#000 16%);mask-image:linear-gradient(#0000,#000 16%)}
 #woSub {text-wrap:balance}
 #woArt img {transform:scale(1.08);transform-origin:top center}
 #woMus {font-size:14px;line-height:1.45;margin-top:8px;color:var(--text)}
@@ -734,6 +737,8 @@ section:is([data-tab=food],[data-tab=history]) {border-radius:20px}
 @media (prefers-reduced-motion:no-preference) {
   #badgeWall .medal {animation:helmetEnter .35s ease-out}
   #isaacFigure .isaacPortrait {animation:armorReveal .26s ease-out}
+  #isaacFigure.turned .isaacPortrait {animation:turnRound .3s ease-out}
+  @keyframes turnRound {from {transform:scaleX(.05)}}
   @keyframes armorReveal {from {opacity:.55;transform:translateY(4px)}}
 }
 
